@@ -1,5 +1,7 @@
 # Personal fork build: one arm64 APK, installable on a modern phone.
-# Run it from the Actions tab (Run workflow). The APK is a downloadable artifact.
+# It runs on every push to `personal`, or by hand from the Actions tab. Each
+# build is published as a GitHub Release, which the Obtainium app on the phone
+# watches, so the phone offers the update by itself.
 #
 # Signing: the key is made on the first run and kept in the repository's
 # private Actions cache, so later builds update the installed app in place.
@@ -8,10 +10,17 @@
 name: Android APK (personal)
 
 on:
+  push:
+    branches: [personal]
   workflow_dispatch:
 
+# A newer push replaces a build still running.
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -120,6 +129,12 @@ jobs:
           pnpm tauri icon ../../data/icons/readest-book.png
           git checkout .
 
+          # Android only installs an update with a higher version code, and the
+          # app version alone gives the same one every build.
+          jq --argjson code "$((1000000 + GITHUB_RUN_NUMBER))" \
+            '.bundle.android.versionCode = $code' src-tauri/tauri.conf.json > src-tauri/tauri.conf.json.tmp
+          mv src-tauri/tauri.conf.json.tmp src-tauri/tauri.conf.json
+
           pushd src-tauri/gen/android
           echo "keyAlias=$KEY_ALIAS_RESOLVED" > keystore.properties
           echo "password=$KEY_PASS_RESOLVED" >> keystore.properties
@@ -134,3 +149,19 @@ jobs:
           name: reader-arm64-apk
           path: reader-arm64.apk
           retention-days: 30
+
+      - name: publish a release for the phone to pick up
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="build-${GITHUB_RUN_NUMBER}"
+          subject="$(git log -1 --format=%s)"
+          gh release create "$tag" reader-arm64.apk \
+            --target "$GITHUB_SHA" \
+            --title "Build ${GITHUB_RUN_NUMBER}: ${subject}" \
+            --notes "Built from ${GITHUB_SHA}." \
+            --latest
+          # Keep the five newest builds.
+          gh release list --limit 100 --json tagName --jq '.[5:][].tagName' |
+            while read -r old; do gh release delete "$old" --cleanup-tag --yes || true; done
