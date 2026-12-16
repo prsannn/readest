@@ -298,6 +298,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const [dictionaryContextOnly, setDictionaryContextOnly] = useState(false);
   // Set by the X-Ray tool: the lookup asks the X-Ray alone.
   const [dictionaryXRayOnly, setDictionaryXRayOnly] = useState(false);
+  const [dictionaryExplainOnly, setDictionaryExplainOnly] = useState(false);
   const [showDeepLPopup, setShowDeepLPopup] = useState(false);
   const [showProofreadPopup, setShowProofreadPopup] = useState(false);
   const [trianglePosition, setTrianglePosition] = useState<Position>();
@@ -2270,10 +2271,53 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     lookUpInApp(true);
   };
 
+  // Explains the selection in simple words with no spoilers, in its own
+  // lookup so it never runs with the dictionary list (spec 8.1).
+  const handleExplain = () => {
+    if (!selection || !selection.text) return;
+    lookUpInApp(false, true);
+  };
+
+  // The Explain card's Add as note: the selection is highlighted, if it is
+  // not already, and the explanation is appended to its note.
+  const addExplanationNote = async (explanation: string) => {
+    if (!selection?.text) return;
+    if (selection.popup && !selection.cfi) return;
+    const created = handleHighlight(false, undefined, true);
+    const cfi = keepsSelectionCfi(selection)
+      ? selection.cfi
+      : view?.getCFI(selection.index, selection.range);
+    const target =
+      created[0] ??
+      getConfig(bookKey)?.booknotes?.find(
+        (annotation) =>
+          annotation.type === 'annotation' && annotation.cfi === cfi && !annotation.deletedAt,
+      );
+    if (!target) return;
+    const note = target.note ? `${target.note}\n\n${explanation}` : explanation;
+    if (!(await saveBooknoteNoteText(target.id, note))) return;
+    eventDispatcher.dispatch('toast', {
+      type: 'info',
+      message: _('Note added'),
+      className: 'whitespace-nowrap',
+      timeout: 2000,
+    });
+  };
+  const addExplanationNoteRef = useRef(addExplanationNote);
+  addExplanationNoteRef.current = addExplanationNote;
+  useEffect(() => {
+    const handleExplainAddNote = (event: CustomEvent) => {
+      const detail = event.detail as { bookKey?: string; text: string };
+      if (detail.bookKey === bookKey) void addExplanationNoteRef.current(detail.text);
+    };
+    eventDispatcher.on('explain-add-note', handleExplainAddNote);
+    return () => eventDispatcher.off('explain-add-note', handleExplainAddNote);
+  }, [bookKey]);
+
   // Every in-app lookup is kept for the Notebook's Dictionary tab (#7730). While
   // that tab is on screen it shows the lookup there, opens no popup over the
   // word, and returns true; the word stays selected for the toolbar.
-  const lookUpInApp = (contextOnly: boolean) => {
+  const lookUpInApp = (contextOnly: boolean, explainOnly = false) => {
     if (!selection?.text) return false;
     const { isDocked, setLookup } = useDictionaryDockStore.getState();
     setLookup({
@@ -2282,6 +2326,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       selection: getDictionarySelection(),
       capture: getDictionaryCapture(),
       contextOnly,
+      explainOnly,
     });
     if (isDocked) return true;
     setShowAnnotPopup(false);
@@ -2289,6 +2334,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     setDictionaryInSheet(isSheetViewport());
     setDictionaryContextOnly(contextOnly);
     setDictionaryXRayOnly(false);
+    setDictionaryExplainOnly(explainOnly);
     setShowDictionaryPopup(true);
     return false;
   };
@@ -2307,6 +2353,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     setDictionaryInSheet(isSheetViewport());
     setDictionaryContextOnly(false);
     setDictionaryXRayOnly(true);
+    setDictionaryExplainOnly(false);
     setShowDictionaryPopup(true);
     return false;
   };
@@ -3034,6 +3081,13 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           // Like the Context Dictionary switch in Manage Dictionaries.
           disabled: !isAIAvailable(token),
         };
+      case 'explain':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: handleExplain,
+          disabled: !isAIAvailable(token),
+        };
       case 'xray':
         return {
           tooltipText: _(label),
@@ -3157,6 +3211,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
                 capture={dictionaryCapture}
                 contextOnly={dictionaryContextOnly}
                 xrayOnly={dictionaryXRayOnly}
+                explainOnly={dictionaryExplainOnly}
                 onDismiss={handleDismissPopupShowToolbar}
                 onManage={onManage}
                 // The Notebook pins beside the page from 640 px wide, as on a
@@ -3178,6 +3233,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
               popupHeight={dictPopupHeight}
               contextOnly={dictionaryContextOnly}
               xrayOnly={dictionaryXRayOnly}
+              explainOnly={dictionaryExplainOnly}
               onDismiss={handleDismissPopupShowToolbar}
               onManage={onManage}
               onPin={handlePinDictionary}

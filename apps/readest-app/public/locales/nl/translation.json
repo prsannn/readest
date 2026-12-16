@@ -3187,5 +3187,12 @@
   "Unable to register Readest with this server. Check the server address.": "Kan Readest niet registreren bij deze server. Controleer het serveradres.",
   "The sign-in didn’t finish. Start it again from Settings.": "Het aanmelden is niet voltooid. Begin opnieuw via Instellingen.",
   "Sign-in did not complete in time": "Het aanmelden is niet op tijd voltooid",
-  "Updating X-Ray…": "X-Ray wordt bijgewerkt…"
+  "Updating X-Ray…": "X-Ray wordt bijgewerkt…",
+  "Explain": "__STRING_NOT_TRANSLATED__",
+  "Explain text in simple words, without spoilers, after selection": "__STRING_NOT_TRANSLATED__",
+  "Note added": "__STRING_NOT_TRANSLATED__",
+  "Add as note": "__STRING_NOT_TRANSLATED__",
+  "Explain failed: {{message}}": "__STRING_NOT_TRANSLATED__",
+  "Simpler": "__STRING_NOT_TRANSLATED__",
+  "More detail": "__STRING_NOT_TRANSLATED__"
 }

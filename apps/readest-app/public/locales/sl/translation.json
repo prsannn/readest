@@ -3345,5 +3345,12 @@
   "Unable to register Readest with this server. Check the server address.": "Readesta ni mogoče registrirati na tem strežniku. Preverite naslov strežnika.",
   "The sign-in didn’t finish. Start it again from Settings.": "Prijava se ni dokončala. Znova jo začnite v Nastavitvah.",
   "Sign-in did not complete in time": "Prijava se ni dokončala pravočasno",
-  "Updating X-Ray…": "Posodabljanje X-Ray…"
+  "Updating X-Ray…": "Posodabljanje X-Ray…",
+  "Explain": "__STRING_NOT_TRANSLATED__",
+  "Explain text in simple words, without spoilers, after selection": "__STRING_NOT_TRANSLATED__",
+  "Note added": "__STRING_NOT_TRANSLATED__",
+  "Add as note": "__STRING_NOT_TRANSLATED__",
+  "Explain failed: {{message}}": "__STRING_NOT_TRANSLATED__",
+  "Simpler": "__STRING_NOT_TRANSLATED__",
+  "More detail": "__STRING_NOT_TRANSLATED__"
 }

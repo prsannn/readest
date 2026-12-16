@@ -25,6 +25,8 @@ interface DictionaryPopupProps {
   contextOnly?: boolean;
   /** Ask the X-Ray alone (the X-Ray tool). */
   xrayOnly?: boolean;
+  /** Ask the Explain tool alone: the passage in simple words, with no spoilers. */
+  explainOnly?: boolean;
   position: Position;
   trianglePosition: Position;
   popupWidth: number;
@@ -140,6 +142,7 @@ const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
   capture,
   contextOnly,
   xrayOnly,
+  explainOnly,
   position,
   trianglePosition,
   popupWidth,
@@ -148,9 +151,19 @@ const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
   onManage,
   onPin,
 }) => {
-  const state = useDictionaryResults({ word, lang, selection, capture, contextOnly, xrayOnly });
+  const state = useDictionaryResults({
+    word,
+    lang,
+    selection,
+    capture,
+    contextOnly,
+    xrayOnly,
+    explainOnly,
+  });
   const handlePin = () =>
-    onPin?.(lookupToPin({ word, lang, selection, capture, contextOnly, xrayOnly }, state));
+    onPin?.(
+      lookupToPin({ word, lang, selection, capture, contextOnly, xrayOnly, explainOnly }, state),
+    );
   const { box, gripProps, moveProps } = usePopupBox(useResponsiveSize(10));
   return (
     <Popup

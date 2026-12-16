@@ -23,6 +23,8 @@ interface DictionarySheetProps {
   contextOnly?: boolean;
   /** Ask the X-Ray alone (the X-Ray tool). */
   xrayOnly?: boolean;
+  /** Ask the Explain tool alone: the passage in simple words, with no spoilers. */
+  explainOnly?: boolean;
   onDismiss: () => void;
   onManage?: () => void;
   /** Move the lookup into the Notebook's Dictionary tab; omit to hide the pin. */
@@ -36,13 +38,24 @@ const DictionarySheet: React.FC<DictionarySheetProps> = ({
   capture,
   contextOnly,
   xrayOnly,
+  explainOnly,
   onDismiss,
   onManage,
   onPin,
 }) => {
-  const state = useDictionaryResults({ word, lang, selection, capture, contextOnly, xrayOnly });
+  const state = useDictionaryResults({
+    word,
+    lang,
+    selection,
+    capture,
+    contextOnly,
+    xrayOnly,
+    explainOnly,
+  });
   const handlePin = () =>
-    onPin?.(lookupToPin({ word, lang, selection, capture, contextOnly, xrayOnly }, state));
+    onPin?.(
+      lookupToPin({ word, lang, selection, capture, contextOnly, xrayOnly, explainOnly }, state),
+    );
   return (
     <Dialog
       isOpen

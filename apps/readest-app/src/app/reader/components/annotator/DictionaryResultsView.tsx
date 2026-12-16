@@ -25,6 +25,7 @@ import {
   getContextTranslator,
 } from '@/services/dictionaries/providers/contextProvider';
 import { xrayProvider } from '@/services/dictionaries/providers/xrayProvider';
+import { explainProvider } from '@/services/dictionaries/providers/explainProvider';
 import { useXRayStore } from '@/services/xray/xrayService';
 import { getLLMTranslators } from '@/store/customTranslatorStore';
 import Select from '@/components/Select';
@@ -93,18 +94,27 @@ export interface UseDictionaryResultsArgs {
   contextOnly?: boolean;
   /** Ask the X-Ray alone, on or off in the list. */
   xrayOnly?: boolean;
+  /** Ask the Explain tool alone: the passage in simple words, with no spoilers. */
+  explainOnly?: boolean;
 }
 
 // The lookup Pin to Notebook hands over. A word reached through a link wasn't
 // selected in the passage or sentence, so it goes without them, as the popup
 // itself asks and saves it.
 export const lookupToPin = (
-  { word, lang, selection, capture, contextOnly, xrayOnly }: UseDictionaryResultsArgs,
+  { word, lang, selection, capture, contextOnly, xrayOnly, explainOnly }: UseDictionaryResultsArgs,
   { canGoBack, currentWord }: Pick<DictionaryResultsState, 'canGoBack' | 'currentWord'>,
 ): UseDictionaryResultsArgs =>
   canGoBack
-    ? { word: currentWord, lang, capture: capture && { lang: capture.lang }, contextOnly, xrayOnly }
-    : { word, lang, selection, capture, contextOnly, xrayOnly };
+    ? {
+        word: currentWord,
+        lang,
+        capture: capture && { lang: capture.lang },
+        contextOnly,
+        xrayOnly,
+        explainOnly,
+      }
+    : { word, lang, selection, capture, contextOnly, xrayOnly, explainOnly };
 
 export interface VocabularyCapture {
   /** Vocabulary language of the book (see `vocabularyLang`). */
@@ -166,6 +176,7 @@ export function useDictionaryResults({
   capture,
   contextOnly,
   xrayOnly,
+  explainOnly,
 }: UseDictionaryResultsArgs): DictionaryResultsState {
   const { appService, envConfig } = useEnv();
   const { dictionaries, settings, setContextTranslatorId, saveCustomDictionaries } =
@@ -176,15 +187,17 @@ export function useDictionaryResults({
   // own recordings (#6265). Providers without bundled audio ignore it.
   const autoPlayPronunciation = settings.autoPlayPronunciation ?? false;
 
-  const computedProviders = contextOnly
-    ? [contextProvider]
-    : xrayOnly
-      ? [xrayProvider]
-      : getEnabledProviders({
-          settings,
-          dictionaries,
-          fs: appService ?? undefined,
-        });
+  const computedProviders = explainOnly
+    ? [explainProvider]
+    : contextOnly
+      ? [contextProvider]
+      : xrayOnly
+        ? [xrayProvider]
+        : getEnabledProviders({
+            settings,
+            dictionaries,
+            fs: appService ?? undefined,
+          });
   const providersSignature = computedProviders.map((p) => p.id).join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const providers = useMemo<DictionaryProvider[]>(() => computedProviders, [providersSignature]);
@@ -222,7 +235,7 @@ export function useDictionaryResults({
   // With saving off, a word marked Learning or Mastered still keeps the
   // sentences it is looked up in (#7691). A name looked up in the X-Ray is
   // saved only once marked, as with saving off (#8257).
-  const saveLookups = settings.saveLookupsToVocabulary !== false && !xrayOnly;
+  const saveLookups = settings.saveLookupsToVocabulary !== false && !xrayOnly && !explainOnly;
   useEffect(() => {
     // No sentence means a re-lookup (from the vocabulary window): chips only.
     if (!capture?.occurrence) return;
