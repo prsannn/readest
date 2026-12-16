@@ -104,4 +104,22 @@ describe('explainInContext', () => {
       'The AI provider returned an incomplete entry.',
     );
   });
+
+  it('gives up with a clear message when the AI never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      generateTextMock.mockImplementation(
+        ({ abortSignal }: { abortSignal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            abortSignal.addEventListener('abort', () => reject(abortSignal.reason));
+          }),
+      );
+      const pending = explainInContext(translator, input, new AbortController().signal);
+      const outcome = expect(pending).rejects.toThrow('The AI took too long to answer.');
+      await vi.advanceTimersByTimeAsync(61_000);
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

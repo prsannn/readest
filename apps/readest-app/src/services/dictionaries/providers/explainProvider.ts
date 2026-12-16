@@ -61,10 +61,6 @@ export const explainProvider: DictionaryProvider = {
             level,
           },
           ctx.signal,
-          (partial) => {
-            answer.textContent = partial;
-            ctx.onUpdate?.();
-          },
         );
         if (ctx.signal.aborted) return;
         answer.textContent = explanation;

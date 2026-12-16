@@ -7,6 +7,7 @@
  */
 import type { CustomTranslator } from '@/types/translation';
 import { md5Fingerprint } from '@/utils/md5';
+import { stubTranslation as _ } from '@/utils/misc';
 import { generateChatText, stripReasoning } from '@/services/translators/custom/openaiCompatible';
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -45,7 +46,6 @@ export const explainInContext = async (
   translator: CustomTranslator,
   input: ExplainInput,
   signal: AbortSignal,
-  onUpdate?: (text: string) => void,
 ): Promise<string> => {
   const system = buildExplainSystemPrompt(input.targetLang, input.level ?? 'simple');
   const prompt = JSON.stringify({ selectedText: input.text, before: input.before });
@@ -61,7 +61,7 @@ export const explainInContext = async (
   // unhandled rejection when a finished request's signal fires.
   const controller = new AbortController();
   const abort = () => controller.abort();
-  let timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
   signal.addEventListener('abort', abort, { once: true });
   try {
     const reply = await generateChatText(translator, {
@@ -69,16 +69,6 @@ export const explainInContext = async (
       prompt,
       maxRetries: 1,
       abortSignal: controller.signal,
-      onProgress: () => {
-        clearTimeout(timer);
-        timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
-      },
-      onText: (partial) => {
-        const text = stripReasoning(partial);
-        // A leading reasoning block may arrive across several chunks.
-        if (!text || '<think>'.startsWith(text) || text.startsWith('<think>')) return;
-        if (!signal.aborted) onUpdate?.(text);
-      },
     });
     signal.throwIfAborted();
     const text = stripReasoning(reply);
@@ -86,6 +76,12 @@ export const explainInContext = async (
     if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
     cache.set(key, text);
     return text;
+  } catch (err) {
+    // Our own timer, not the reader closing the popup, ended the request.
+    if (controller.signal.aborted && !signal.aborted) {
+      throw new Error(_('The AI took too long to answer.'));
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', abort);
