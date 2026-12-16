@@ -1,10 +1,10 @@
 # Personal fork build: one arm64 APK, installable on a modern phone.
 # Run it from the Actions tab (Run workflow). The APK is a downloadable artifact.
 #
-# Signing: if the repository secrets ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS and
-# ANDROID_KEY_PASSWORD exist, the APK is signed with that key, so later builds
-# update the installed app in place. Without them a throwaway key is made and
-# the build says so; installing a later build then needs an uninstall first.
+# Signing: the key is made on the first run and kept in the repository's
+# private Actions cache, so later builds update the installed app in place.
+# The repository secrets ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS and
+# ANDROID_KEY_PASSWORD, if set, take priority.
 name: Android APK (personal)
 
 on:
@@ -68,6 +68,17 @@ jobs:
           echo "NEXT_PUBLIC_APP_PLATFORM=tauri" >> apps/readest-app/.env.local
           echo "NEXT_PUBLIC_SELF_HOSTED=true" >> apps/readest-app/.env.local
 
+      # The key is made once and kept in this repository's private Actions
+      # cache, so every build is signed alike and installs over the last one.
+      # GitHub drops a cache nobody has used for 7 days; the next build then
+      # makes a new key and the phone needs one uninstall.
+      - name: restore the signing key
+        id: keystore-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/personal-keystore
+          key: personal-android-keystore-v1
+
       - name: prepare signing key
         env:
           KEY_B64: ${{ secrets.ANDROID_KEY_BASE64 }}
@@ -79,12 +90,22 @@ jobs:
             base64 -d <<< "$KEY_B64" > "$RUNNER_TEMP/keystore.jks"
             alias="$KEY_ALIAS"; pass="$KEY_PASSWORD"
           else
-            echo "::warning::No signing secrets set. Using a throwaway key; uninstall the old app before installing the next build."
-            alias=throwaway; pass=throwaway-pass
-            keytool -genkeypair -v -keystore "$RUNNER_TEMP/keystore.jks" -alias "$alias" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$pass" -keypass "$pass" -dname "CN=Personal Reader"
+            dir="$HOME/personal-keystore"
+            if [ -f "$dir/keystore.jks" ] && [ -f "$dir/pass.txt" ]; then
+              echo "Using the saved signing key."
+            else
+              echo "::warning::Made a new signing key. If the phone refuses this build, uninstall the old app once."
+              mkdir -p "$dir"
+              openssl rand -hex 16 > "$dir/pass.txt"
+              keytool -genkeypair -v -keystore "$dir/keystore.jks" -alias personal \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "$(cat "$dir/pass.txt")" -keypass "$(cat "$dir/pass.txt")" \
+                -dname "CN=Personal Reader"
+            fi
+            cp "$dir/keystore.jks" "$RUNNER_TEMP/keystore.jks"
+            alias=personal; pass="$(cat "$dir/pass.txt")"
           fi
+          echo "::add-mask::$pass"
           echo "KEY_ALIAS_RESOLVED=$alias" >> "$GITHUB_ENV"
           echo "KEY_PASS_RESOLVED=$pass" >> "$GITHUB_ENV"
 
