@@ -3116,5 +3116,13 @@
   "Explain failed: {{message}}": "__STRING_NOT_TRANSLATED__",
   "Simpler": "__STRING_NOT_TRANSLATED__",
   "More detail": "__STRING_NOT_TRANSLATED__",
-  "The AI took too long to answer.": "__STRING_NOT_TRANSLATED__"
+  "The AI took too long to answer.": "__STRING_NOT_TRANSLATED__",
+  "Recap": "__STRING_NOT_TRANSLATED__",
+  "Last bit": "__STRING_NOT_TRANSLATED__",
+  "Story so far": "__STRING_NOT_TRANSLATED__",
+  "Reading the book so far…": "__STRING_NOT_TRANSLATED__",
+  "Nothing to recap yet. Read a little further.": "__STRING_NOT_TRANSLATED__",
+  "Set up an AI in Settings, Language, Custom Translators, to use Recap.": "__STRING_NOT_TRANSLATED__",
+  "Recap failed: {{message}}": "__STRING_NOT_TRANSLATED__",
+  "Recap uses only what you have read, up to this page.": "__STRING_NOT_TRANSLATED__"
 }

@@ -3,7 +3,8 @@ import React, { useEffect } from 'react';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BiMoon, BiSun } from 'react-icons/bi';
-import { PiGear, PiChartBar, PiCardsThree } from 'react-icons/pi';
+import { PiGear, PiChartBar, PiCardsThree, PiClockCounterClockwise } from 'react-icons/pi';
+import { setRecapDialogVisible } from './RecapDialog';
 import { TbSunMoon } from 'react-icons/tb';
 import { MdZoomOut, MdZoomIn, MdCheck, MdInfoOutline, MdOutlineSensors } from 'react-icons/md';
 import { MdRemove, MdAdd, MdContrast } from 'react-icons/md';
@@ -126,6 +127,11 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const openVocabulary = () => {
     setIsDropdownOpen?.(false);
     setVocabularyDialogVisible(true);
+  };
+
+  const openRecap = () => {
+    setIsDropdownOpen?.(false);
+    setRecapDialogVisible(true, bookKey);
   };
 
   const openSettingsDialog = () => {
@@ -637,6 +643,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       />
       <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
       <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
+      <MenuItem label={_('Recap')} Icon={PiClockCounterClockwise} onClick={openRecap} />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       <hr aria-hidden='true' className='border-base-300 my-1' />
 
