@@ -3124,5 +3124,14 @@
   "Nothing to recap yet. Read a little further.": "__STRING_NOT_TRANSLATED__",
   "Set up an AI in Settings, Language, Custom Translators, to use Recap.": "__STRING_NOT_TRANSLATED__",
   "Recap failed: {{message}}": "__STRING_NOT_TRANSLATED__",
-  "Recap uses only what you have read, up to this page.": "__STRING_NOT_TRANSLATED__"
+  "Recap uses only what you have read, up to this page.": "__STRING_NOT_TRANSLATED__",
+  "Ask": "__STRING_NOT_TRANSLATED__",
+  "Ask a question about the text, without spoilers, after selection": "__STRING_NOT_TRANSLATED__",
+  "What does this mean?": "__STRING_NOT_TRANSLATED__",
+  "Who is this?": "__STRING_NOT_TRANSLATED__",
+  "Why does this matter?": "__STRING_NOT_TRANSLATED__",
+  "Ask about this passage": "__STRING_NOT_TRANSLATED__",
+  "Ask failed: {{message}}": "__STRING_NOT_TRANSLATED__",
+  "Set up an AI in Settings, Language, Custom Translators, to use Ask.": "__STRING_NOT_TRANSLATED__",
+  "Answers use only what you have read, up to this page.": "__STRING_NOT_TRANSLATED__"
 }

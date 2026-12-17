@@ -11,6 +11,7 @@ import {
   LuBookOpenText,
   LuBookPlus,
   LuLightbulb,
+  LuMessageCircleQuestion,
   LuScanSearch,
   LuSparkles,
 } from 'react-icons/lu';
@@ -98,6 +99,12 @@ export const annotationToolButtons = createAnnotationToolButtons([
     label: _('Explain'),
     tooltip: _('Explain text in simple words, without spoilers, after selection'),
     Icon: LuLightbulb,
+  },
+  {
+    type: 'ask',
+    label: _('Ask'),
+    tooltip: _('Ask a question about the text, without spoilers, after selection'),
+    Icon: LuMessageCircleQuestion,
   },
   {
     type: 'xray',

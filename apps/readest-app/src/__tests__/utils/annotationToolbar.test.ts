@@ -21,7 +21,7 @@ describe('annotationToolbar helpers', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
   });
 
-  test('default toolbar is the nine non-share tools in canonical order', () => {
+  test('default toolbar is the ten non-share tools in canonical order', () => {
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
       'copy',
       'highlight',
@@ -29,6 +29,7 @@ describe('annotationToolbar helpers', () => {
       'search',
       'dictionary',
       'explain',
+      'ask',
       'translate',
       'tts',
       'proofread',
@@ -69,6 +70,7 @@ describe('annotationToolbar helpers', () => {
       'dictionary',
       'contextdictionary',
       'explain',
+      'ask',
       'xray',
       'vocabulary',
       'translate',
@@ -80,10 +82,11 @@ describe('annotationToolbar helpers', () => {
     ]);
   });
 
-  test('explain is on the default toolbar, after dictionary', () => {
+  test('explain and ask are on the default toolbar, after dictionary', () => {
     const defaults = DEFAULT_ANNOTATION_TOOLBAR_ITEMS;
     expect(defaults.indexOf('explain')).toBe(defaults.indexOf('dictionary') + 1);
-    expect(getAvailableToolTypes(defaults, true)).not.toContain('explain');
+    expect(defaults.indexOf('ask')).toBe(defaults.indexOf('explain') + 1);
+    expect(getAvailableToolTypes(defaults, true)).not.toContain('ask');
   });
 
   test('vocabulary is opt-in: off the default toolbar, offered in the available tray', () => {

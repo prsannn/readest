@@ -38,6 +38,7 @@ import { isXRayAvailable, setXRayLookup, useXRayStore } from '@/services/xray/xr
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useDeviceControlStore } from '@/store/deviceStore';
+import { setAskDialogVisible } from '../AskDialog';
 import { useFoliateEvents } from '../../hooks/useFoliateEvents';
 import { useRendererInputListeners } from '../../hooks/useRendererInputListeners';
 import { useBookOrbitNotesSync } from '../../hooks/useBookOrbitNotesSync';
@@ -2273,6 +2274,19 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
 
   // Explains the selection in simple words with no spoilers, in its own
   // lookup so it never runs with the dictionary list (spec 8.1).
+  // Opens a dialog to ask questions about the selection. The AI is given only
+  // the text up to the current page, as with Explain.
+  const handleAsk = () => {
+    if (!selection?.text) return;
+    setShowAnnotPopup(false);
+    void suppressNativeSelectionHandles();
+    setAskDialogVisible(true, {
+      bookKey,
+      text: selection.text,
+      targetLang: resolveTargetLang(viewSettings.translateTargetLang, bookData.book),
+    });
+  };
+
   const handleExplain = () => {
     if (!selection || !selection.text) return;
     lookUpInApp(false, true);
@@ -3086,6 +3100,13 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           tooltipText: _(label),
           Icon,
           onClick: handleExplain,
+          disabled: !isAIAvailable(token),
+        };
+      case 'ask':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: handleAsk,
           disabled: !isAIAvailable(token),
         };
       case 'xray':

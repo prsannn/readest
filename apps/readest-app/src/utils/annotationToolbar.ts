@@ -20,6 +20,7 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'dictionary',
   'contextdictionary',
   'explain',
+  'ask',
   'xray',
   'systemdictionary',
   'vocabulary',
@@ -32,7 +33,7 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
 ];
 
 // Default toolbar: the eight pre-existing tools in their original order, with
-// Explain after Dictionary (this fork's own tool).
+// Explain and Ask after Dictionary (this fork's own tools).
 // 'share' starts hidden in the Available tray per the #4014 design, and
 // 'copylink' is opt-in the same way (#5452) — a niche action most readers
 // never need, reachable by adding it in Customize Toolbar. So is
@@ -47,6 +48,7 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'search',
   'dictionary',
   'explain',
+  'ask',
   'translate',
   'tts',
   'proofread',
