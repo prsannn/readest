@@ -9,8 +9,7 @@
 name: Nightly Readest
 
 on:
-  schedule:
-    - cron: '0 22 * * *' # 22:00 UTC = 06:00 GMT+8
+  # No schedule on this fork: it lacks the signing keys and storage this needs.
   workflow_dispatch:
 
 permissions:

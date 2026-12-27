@@ -7,8 +7,7 @@ name: Android E2E (CDP)
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '30 19 * * *'
+  # No schedule on this fork.
   pull_request:
     types: [labeled, synchronize]
 
