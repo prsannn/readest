@@ -3135,5 +3135,15 @@
   "Ask about this passage": "__STRING_NOT_TRANSLATED__",
   "Ask failed: {{message}}": "__STRING_NOT_TRANSLATED__",
   "Set up an AI in Settings, Language, Custom Translators, to use Ask.": "__STRING_NOT_TRANSLATED__",
-  "Answers use only what you have read, up to this page.": "__STRING_NOT_TRANSLATED__"
+  "Answers use only what you have read, up to this page.": "__STRING_NOT_TRANSLATED__",
+  "Argument check": "__STRING_NOT_TRANSLATED__",
+  "Test the reasoning in the text, with the best case for and against, after selection": "__STRING_NOT_TRANSLATED__",
+  "What it claims": "__STRING_NOT_TRANSLATED__",
+  "Weak points": "__STRING_NOT_TRANSLATED__",
+  "Strongest case for": "__STRING_NOT_TRANSLATED__",
+  "Strongest case against": "__STRING_NOT_TRANSLATED__",
+  "Set up an AI in Settings, Language, Custom Translators, to use this.": "__STRING_NOT_TRANSLATED__",
+  "Check failed: {{message}}": "__STRING_NOT_TRANSLATED__",
+  "Try again": "__STRING_NOT_TRANSLATED__",
+  "An AI check of the reasoning, not a verdict. It uses only what you have read.": "__STRING_NOT_TRANSLATED__"
 }

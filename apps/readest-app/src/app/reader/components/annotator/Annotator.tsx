@@ -38,6 +38,7 @@ import { isXRayAvailable, setXRayLookup, useXRayStore } from '@/services/xray/xr
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useDeviceControlStore } from '@/store/deviceStore';
+import { setArgCheckDialogVisible } from '../ArgCheckDialog';
 import { setAskDialogVisible } from '../AskDialog';
 import { useFoliateEvents } from '../../hooks/useFoliateEvents';
 import { useRendererInputListeners } from '../../hooks/useRendererInputListeners';
@@ -2287,6 +2288,19 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     });
   };
 
+  // Opens a dialog that tests the reasoning in the selection. Like Ask, it is
+  // given only the text up to the current page.
+  const handleArgCheck = () => {
+    if (!selection?.text) return;
+    setShowAnnotPopup(false);
+    void suppressNativeSelectionHandles();
+    setArgCheckDialogVisible(true, {
+      bookKey,
+      text: selection.text,
+      targetLang: resolveTargetLang(viewSettings.translateTargetLang, bookData.book),
+    });
+  };
+
   const handleExplain = () => {
     if (!selection || !selection.text) return;
     lookUpInApp(false, true);
@@ -3107,6 +3121,13 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           tooltipText: _(label),
           Icon,
           onClick: handleAsk,
+          disabled: !isAIAvailable(token),
+        };
+      case 'argcheck':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: handleArgCheck,
           disabled: !isAIAvailable(token),
         };
       case 'xray':

@@ -26,6 +26,7 @@ import { getSysFontsList, setSystemUIVisibility } from '@/utils/bridge';
 import { AboutWindow } from '@/components/AboutWindow';
 import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
+import ArgCheckDialog from './ArgCheckDialog';
 import AskDialog from './AskDialog';
 import RecapDialog from './RecapDialog';
 import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
@@ -179,6 +180,7 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
         <VocabularyDialog />
         <RecapDialog />
         <AskDialog />
+        <ArgCheckDialog />
         <KeyboardShortcutsHelp />
         <UpdaterWindow />
         <ProofreadRulesManager />

@@ -12,6 +12,7 @@ import {
   LuBookPlus,
   LuLightbulb,
   LuMessageCircleQuestion,
+  LuScale,
   LuScanSearch,
   LuSparkles,
 } from 'react-icons/lu';
@@ -105,6 +106,14 @@ export const annotationToolButtons = createAnnotationToolButtons([
     label: _('Ask'),
     tooltip: _('Ask a question about the text, without spoilers, after selection'),
     Icon: LuMessageCircleQuestion,
+  },
+  {
+    type: 'argcheck',
+    label: _('Argument check'),
+    tooltip: _(
+      'Test the reasoning in the text, with the best case for and against, after selection',
+    ),
+    Icon: LuScale,
   },
   {
     type: 'xray',

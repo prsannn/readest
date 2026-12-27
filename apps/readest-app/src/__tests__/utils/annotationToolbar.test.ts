@@ -21,7 +21,7 @@ describe('annotationToolbar helpers', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
   });
 
-  test('default toolbar is the ten non-share tools in canonical order', () => {
+  test('default toolbar is the eleven non-share tools in canonical order', () => {
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
       'copy',
       'highlight',
@@ -30,6 +30,7 @@ describe('annotationToolbar helpers', () => {
       'dictionary',
       'explain',
       'ask',
+      'argcheck',
       'translate',
       'tts',
       'proofread',
@@ -71,6 +72,7 @@ describe('annotationToolbar helpers', () => {
       'contextdictionary',
       'explain',
       'ask',
+      'argcheck',
       'xray',
       'vocabulary',
       'translate',
@@ -82,11 +84,13 @@ describe('annotationToolbar helpers', () => {
     ]);
   });
 
-  test('explain and ask are on the default toolbar, after dictionary', () => {
+  test('explain, ask and argcheck are on the default toolbar, after dictionary', () => {
     const defaults = DEFAULT_ANNOTATION_TOOLBAR_ITEMS;
     expect(defaults.indexOf('explain')).toBe(defaults.indexOf('dictionary') + 1);
     expect(defaults.indexOf('ask')).toBe(defaults.indexOf('explain') + 1);
+    expect(defaults.indexOf('argcheck')).toBe(defaults.indexOf('ask') + 1);
     expect(getAvailableToolTypes(defaults, true)).not.toContain('ask');
+    expect(getAvailableToolTypes(defaults, true)).not.toContain('argcheck');
   });
 
   test('vocabulary is opt-in: off the default toolbar, offered in the available tray', () => {
