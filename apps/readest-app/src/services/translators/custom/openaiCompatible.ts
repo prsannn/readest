@@ -4,6 +4,9 @@ import { getPromptTemplate } from '@/store/customTranslatorStore';
 import { md5Fingerprint } from '@/utils/md5';
 import type { CustomTranslator } from '@/types/translation';
 import type { OnDeviceLLMFormat } from '@/utils/bridge';
+import { eventDispatcher } from '@/utils/event';
+import { stubTranslation as _ } from '@/utils/misc';
+import { isDailyLimit, isTurnedAway, toPlainError } from './aiErrors';
 import { ErrorCodes, TranslationContext, TranslationProvider } from '../types';
 import { renderPrompt } from './prompts';
 import { CUSTOM_TRANSLATOR_PREFIX } from './constants';
@@ -105,25 +108,23 @@ const withFallback = async (key: string, run: (on: boolean) => Promise<string>) 
   }
 };
 
-/** Runs one chat request, honouring the translator's Thinking setting where the model allows it. */
-export const generateChatText = async (
-  config: CustomTranslator,
-  options: {
-    system: string;
-    prompt: string;
-    maxOutputTokens?: number;
-    maxRetries: number;
-    abortSignal: AbortSignal;
-    /** Asks for a JSON object (`response_format`) where the server allows it. */
-    json?: boolean;
-    /** The shape Apple Intelligence generates its reply in (guided generation). */
-    format?: OnDeviceLLMFormat;
-    /** When provided, request SSE and publish the accumulated answer. */
-    onText?: (text: string) => void | Promise<void>;
-    /** Called with the type of each part streamed back. */
-    onProgress?: (type: string) => void;
-  },
-): Promise<string> => {
+interface ChatOptions {
+  system: string;
+  prompt: string;
+  maxOutputTokens?: number;
+  maxRetries: number;
+  abortSignal: AbortSignal;
+  /** Asks for a JSON object (`response_format`) where the server allows it. */
+  json?: boolean;
+  /** The shape Apple Intelligence generates its reply in (guided generation). */
+  format?: OnDeviceLLMFormat;
+  /** When provided, request SSE and publish the accumulated answer. */
+  onText?: (text: string) => void | Promise<void>;
+  /** Called with the type of each part streamed back. */
+  onProgress?: (type: string) => void;
+}
+
+const requestChatText = async (config: CustomTranslator, options: ChatOptions): Promise<string> => {
   if (config.type === 'apple-intelligence') return generateOnDeviceText(config, options);
   const [{ generateText, streamText }] = await loadSDK();
   const { json, format: _format, onText, onProgress, ...settings } = options;
@@ -170,6 +171,62 @@ export const generateChatText = async (
       ? withFallback(`thinking\n${key}`, (off) => run(off, jsonMode))
       : run(false, jsonMode);
   return json ? withFallback(`json\n${key}`, ask) : ask(false);
+};
+
+// Gemini counts its limits per model, and Flash-Lite has the largest free one.
+const GEMINI_BACKUP_MODEL = 'gemini-3.5-flash-lite';
+const LIMIT_PAUSE_MS = 60_000;
+const DAILY_LIMIT_PAUSE_MS = 60 * 60_000;
+
+/** When to ask a model that turned us away again, by API key and model. */
+const pausedUntil = new Map<string, number>();
+
+export const __resetBackupModelForTests = () => pausedUntil.clear();
+
+const backupOf = (config: CustomTranslator): CustomTranslator | null =>
+  config.baseUrl?.includes('generativelanguage.googleapis.com') &&
+  config.model !== GEMINI_BACKUP_MODEL
+    ? { ...config, model: GEMINI_BACKUP_MODEL }
+    : null;
+
+/**
+ * Runs one chat request, honouring the translator's Thinking setting where the
+ * model allows it. When Gemini turns the chosen model away, over a limit or
+ * overloaded, its backup model answers instead.
+ */
+export const generateChatText = async (
+  config: CustomTranslator,
+  options: ChatOptions,
+): Promise<string> => {
+  const backup = config.type === 'apple-intelligence' ? null : backupOf(config);
+  const key = `${config.apiKey}\n${config.model}`;
+  try {
+    if (!backup) return await requestChatText(config, options);
+    if ((pausedUntil.get(key) ?? 0) > Date.now()) return await requestChatText(backup, options);
+    try {
+      return await requestChatText(config, { ...options, maxRetries: 0 });
+    } catch (err) {
+      if (!isTurnedAway(err) || options.abortSignal.aborted) throw err;
+      let text: string;
+      try {
+        text = await requestChatText(backup, options);
+      } catch (backupErr) {
+        // A backup that can't answer at all, say as it was retired, explains nothing.
+        throw isTurnedAway(backupErr) ? backupErr : err;
+      }
+      pausedUntil.set(
+        key,
+        Date.now() + (isDailyLimit(err) ? DAILY_LIMIT_PAUSE_MS : LIMIT_PAUSE_MS),
+      );
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        message: _('Your AI model is over its limit or busy, so Gemini Flash-Lite answered.'),
+      });
+      return text;
+    }
+  } catch (err) {
+    throw toPlainError(err);
+  }
 };
 
 /** Splits a `[1]\n…\n\n[2]\n…` reply; returns null unless it holds exactly blocks 1..n. */
@@ -220,6 +277,7 @@ export const createOpenAICompatibleTranslator = (config: CustomTranslator): Tran
       });
       return stripReasoning(text);
     } catch (err) {
+      if (controller.signal.aborted) throw new Error(_('The AI took too long to answer.'));
       throw toTranslatorError(err);
     } finally {
       clearTimeout(timer);
