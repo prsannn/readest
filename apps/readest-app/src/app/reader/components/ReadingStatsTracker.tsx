@@ -5,6 +5,8 @@ import { getBookProgress, useBookProgress } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useEnv } from '@/context/EnvContext';
+import { useTranslation } from '@/hooks/useTranslation';
+import { goalJustMet } from '@/services/goals/announce';
 import { useAuth } from '@/context/AuthContext';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
 import { TrackerCore, type FlushedEvent } from '@/services/statistics/trackerCore';
@@ -52,6 +54,7 @@ const runBestEffort = (work: Promise<unknown>): void => {
 };
 
 export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
+  const _ = useTranslation();
   const { appService } = useEnv();
   // Progress lives in readerProgressStore, not readerStore.viewStates.
   const progress = useBookProgress(bookKey);
@@ -189,6 +192,15 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
         speed.length ? events.map((e, i) => (i === last ? { ...e, speed } : e)) : events,
       );
       schedulePush();
+      const met = await goalJustMet(db, useSettingsStore.getState().settings.readingGoals);
+      if (met) {
+        eventDispatcher.dispatch('toast', {
+          type: 'success',
+          message: met.milestone
+            ? _("Today's reading goal is met. {{number}} days in a row!", { number: met.streak })
+            : _("Today's reading goal is met."),
+        });
+      }
     } catch (err) {
       // The statistics DB can be closed mid-write on app/tab teardown
       // ("database ... not loaded", Sentry READEST-6). Best-effort: log and

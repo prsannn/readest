@@ -3,17 +3,40 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Dialog from '@/components/Dialog';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getAITranslator } from '@/services/dictionaries/providers/contextProvider';
-import { ASK_CONTEXT_CHARS, askAboutPassage, type AskTurn } from '@/services/ask/ask';
+import {
+  ASK_BOOK_CHARS,
+  ASK_CONTEXT_CHARS,
+  askAboutPassage,
+  type AskTurn,
+} from '@/services/ask/ask';
 import { collectStoryText } from '@/services/recap/recap';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { getBookProgress } from '@/store/readerProgressStore';
 
 const DIALOG_ID = 'ask_window';
 const PASSAGE_PREVIEW_CHARS = 240;
+const KEPT_TURNS = 10;
+
+/** Questions about a book are kept with it; those about a passage end with the dialog. */
+const chatKey = (bookKey: string) => `askChat:${bookKey.split('-')[0]}`;
+const loadChat = (bookKey: string): AskTurn[] => {
+  try {
+    return JSON.parse(localStorage.getItem(chatKey(bookKey)) ?? '[]');
+  } catch {
+    return [];
+  }
+};
+const saveChat = (bookKey: string, turns: AskTurn[]) => {
+  try {
+    localStorage.setItem(chatKey(bookKey), JSON.stringify(turns.slice(-KEPT_TURNS)));
+  } catch (err) {
+    console.warn('Ask chat not saved', err);
+  }
+};
 
 export interface AskTarget {
   bookKey: string;
-  /** What the reader selected. */
+  /** What the reader selected; empty to ask about the book so far. */
   text: string;
   targetLang?: string;
 }
@@ -45,7 +68,7 @@ export const AskDialog: React.FC = () => {
       controllerRef.current?.abort();
       if (detail.visible && detail.target) {
         setTarget(detail.target);
-        setTurns([]);
+        setTurns(detail.target.text ? [] : loadChat(detail.target.bookKey));
         setDraft('');
         setAsking('');
         setStatus('idle');
@@ -77,7 +100,13 @@ export const AskDialog: React.FC = () => {
         const { bookDoc } = useBookDataStore.getState().getBookData(target.bookKey) ?? {};
         const earlier =
           location && bookDoc
-            ? (await collectStoryText(bookDoc, location, ASK_CONTEXT_CHARS)).text
+            ? (
+                await collectStoryText(
+                  bookDoc,
+                  location,
+                  target.text ? ASK_CONTEXT_CHARS : ASK_BOOK_CHARS,
+                )
+              ).text
             : '';
         if (controller.signal.aborted) return;
         const answer = await askAboutPassage(
@@ -92,7 +121,9 @@ export const AskDialog: React.FC = () => {
           controller.signal,
         );
         if (controller.signal.aborted) return;
-        setTurns((previous) => [...previous, { question: asked, answer }]);
+        const answered = [...turns, { question: asked, answer }];
+        setTurns(answered);
+        if (!target.text) saveChat(target.bookKey, answered);
         setDraft('');
         setStatus('idle');
       } catch (err) {
@@ -109,13 +140,19 @@ export const AskDialog: React.FC = () => {
     passage.length > PASSAGE_PREVIEW_CHARS
       ? `${passage.slice(0, PASSAGE_PREVIEW_CHARS).trimEnd()}…`
       : passage;
-  const starters = [_('What does this mean?'), _('Who is this?'), _('Why does this matter?')];
+  const starters = passage
+    ? [_('What does this mean?'), _('Who is this?'), _('Why does this matter?')]
+    : [
+        _('What are the main points so far?'),
+        _('Who are the main people so far?'),
+        _('What is still unresolved?'),
+      ];
 
   return (
     <Dialog
       id={DIALOG_ID}
       isOpen={isOpen}
-      title={_('Ask')}
+      title={passage ? _('Ask') : _('Ask about this book')}
       onClose={() => {
         controllerRef.current?.abort();
         setIsOpen(false);
@@ -126,9 +163,11 @@ export const AskDialog: React.FC = () => {
     >
       {isOpen && (
         <div className='flex flex-col gap-4 pb-6'>
-          <blockquote className='border-base-content/30 border-l-2 pl-3 text-sm italic opacity-80'>
-            {preview}
-          </blockquote>
+          {preview && (
+            <blockquote className='border-base-content/30 border-l-2 pl-3 text-sm italic opacity-80'>
+              {preview}
+            </blockquote>
+          )}
           {turns.map((turn, index) => (
             <div key={index} className='flex flex-col gap-1'>
               <p className='text-sm font-medium'>{turn.question}</p>
@@ -176,7 +215,9 @@ export const AskDialog: React.FC = () => {
             <input
               type='text'
               className={clsx('input input-sm input-bordered min-w-0 flex-1', 'eink-bordered')}
-              placeholder={_('Ask about this passage')}
+              placeholder={
+                passage ? _('Ask about this passage') : _('Ask about what you have read')
+              }
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
@@ -188,6 +229,22 @@ export const AskDialog: React.FC = () => {
               {_('Send')}
             </button>
           </form>
+          {!passage && turns.length > 0 && target && (
+            <div>
+              <button
+                type='button'
+                className='btn btn-sm btn-ghost eink-bordered'
+                onClick={() => {
+                  controllerRef.current?.abort();
+                  setStatus('idle');
+                  setTurns([]);
+                  saveChat(target.bookKey, []);
+                }}
+              >
+                {_('Clear chat')}
+              </button>
+            </div>
+          )}
           <p className='text-xs opacity-60'>
             {_('Answers use only what you have read, up to this page.')}
           </p>

@@ -77,6 +77,7 @@ for (const path of [
   '@/app/reader/components/ReadingRuler',
   '@/app/reader/components/DoubleBorder',
   '@/app/reader/components/ReadingStatsTracker',
+  '@/app/reader/components/NotesDocSync',
 ]) {
   vi.doMock(path, () => h.stub);
 }

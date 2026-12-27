@@ -12,6 +12,7 @@ import {
 import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/webTokenStore';
 import { Tips } from '../primitives';
 import FileSyncForm from './FileSyncForm';
+import NotesDocSection from './NotesDocSection';
 import { persistCloudProviderEnabled } from './cloudSync';
 
 const disconnectButtonClass = clsx(
@@ -116,6 +117,7 @@ const GoogleDriveForm: React.FC = () => {
           persist={persistGDrive}
           syncNowDisabled={sessionExpired}
         />
+        <NotesDocSection />
         <div className='flex justify-end'>
           {sessionExpired ? (
             <button
@@ -146,6 +148,7 @@ const GoogleDriveForm: React.FC = () => {
   if (isConfigured) {
     return (
       <div className='space-y-5'>
+        <NotesDocSection />
         <div className='flex justify-end gap-2'>
           <button type='button' onClick={handleDisconnect} className={disconnectButtonClass}>
             {_('Disconnect')}

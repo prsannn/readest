@@ -110,4 +110,14 @@ describe('askAboutPassage', () => {
     controller.abort();
     await expect(pending).rejects.not.toThrow('The AI took too long to answer.');
   });
+
+  it('answers about the book so far when nothing is selected', async () => {
+    generateTextMock.mockResolvedValue({ text: 'Two people.' });
+    await askAboutPassage(translator, { ...input, passage: '' }, new AbortController().signal);
+    const { system, prompt } = generateTextMock.mock.calls.at(-1)![0] as Record<string, string>;
+    expect(JSON.parse(prompt!)).not.toHaveProperty('passage');
+    expect(system).toMatch(/what they have read so far/);
+    expect(system).toMatch(/never say or hint at what happens later/i);
+    expect(system).not.toMatch(/title|author/i);
+  });
 });

@@ -39,6 +39,7 @@ import { ScopeSwitch, SectionTitle, SettingLabel } from './primitives';
 import { HIGHLIGHT_COLOR_HEX } from '@/services/constants';
 import ThemeEditor from './theme/ThemeEditor';
 import ThemeModeSelector from './theme/ThemeModeSelector';
+import SavedLooks from './theme/SavedLooks';
 import ThemeColorSelector from './theme/ThemeColorSelector';
 import BackgroundTextureSelector from './theme/BackgroundTextureSelector';
 import HighlightColorsEditor from './theme/HighlightColorsEditor';
@@ -610,6 +611,8 @@ const ThemePanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset
               data-setting-id='settings.color.themeColor'
             />
           </div>
+
+          <SavedLooks bookKey={bookKey} />
 
           <label
             data-setting-id='settings.color.invertImageInDarkMode'

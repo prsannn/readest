@@ -107,6 +107,8 @@ import { BookMetadata } from '@/libs/document';
 import { AboutWindow } from '@/components/AboutWindow';
 import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
+import { NotesDialog } from '@/components/notes/NotesDialog';
+import { useOpenBook } from './hooks/useOpenBook';
 import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import { BookDetails, BookDetailSidebar, type MetadataValueType } from '@/components/metadata';
@@ -1272,6 +1274,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     updateBook,
     setBooksTransferProgress,
   );
+  const { openBook: openNoteBook } = useOpenBook({ setLoading, handleBookDownload });
 
   const handleBookDelete = (deleteAction: DeleteAction) => {
     return async (book: Book, syncBooks = true) => {
@@ -2283,6 +2286,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       <AboutWindow />
       <ReadingStatsDialog />
       <VocabularyDialog />
+      <NotesDialog onOpen={(book, cfi) => void openNoteBook(book, cfi)} />
       <KeyboardShortcutsHelp />
       <LocalSendManager />
       <UpdaterWindow />

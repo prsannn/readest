@@ -9,9 +9,14 @@ import {
   PiCardsThree,
   PiClockCounterClockwise,
   PiTreeStructure,
+  PiChatCircleText,
+  PiNotebook,
 } from 'react-icons/pi';
 import { setAnalysisDialogVisible } from './AnalysisDialog';
+import { setAskDialogVisible } from './AskDialog';
 import { setRecapDialogVisible } from './RecapDialog';
+import { setNotesDialogVisible } from '@/components/notes/NotesDialog';
+import { resolveTargetLang } from '@/services/translators/utils';
 import { TbSunMoon } from 'react-icons/tb';
 import { MdZoomOut, MdZoomIn, MdCheck, MdInfoOutline, MdOutlineSensors } from 'react-icons/md';
 import { MdRemove, MdAdd, MdContrast } from 'react-icons/md';
@@ -139,6 +144,20 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const openRecap = () => {
     setIsDropdownOpen?.(false);
     setRecapDialogVisible(true, bookKey);
+  };
+
+  const openAsk = () => {
+    setIsDropdownOpen?.(false);
+    setAskDialogVisible(true, {
+      bookKey,
+      text: '',
+      targetLang: resolveTargetLang(viewSettings.translateTargetLang, bookData?.book),
+    });
+  };
+
+  const openNotes = () => {
+    setIsDropdownOpen?.(false);
+    setNotesDialogVisible(true, bookKey);
   };
 
   const openAnalysis = () => {
@@ -655,6 +674,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       />
       <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
       <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
+      <MenuItem label={_('Notes & Study Cards')} Icon={PiNotebook} onClick={openNotes} />
+      <MenuItem label={_('Ask about this book')} Icon={PiChatCircleText} onClick={openAsk} />
       <MenuItem label={_('Recap')} Icon={PiClockCounterClockwise} onClick={openRecap} />
       <MenuItem label={_('Book analysis')} Icon={PiTreeStructure} onClick={openAnalysis} />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />

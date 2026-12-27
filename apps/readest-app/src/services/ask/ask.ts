@@ -10,9 +10,13 @@ import type { CustomTranslator } from '@/types/translation';
 import { stubTranslation as _ } from '@/utils/misc';
 
 const REQUEST_TIMEOUT_MS = 90_000;
+// Reading a whole book takes longer.
+const BOOK_REQUEST_TIMEOUT_MS = 180_000;
 
 /** How much of the text before the page is given as the earlier story. */
 export const ASK_CONTEXT_CHARS = 20_000;
+/** The same for a question about the book, about 110,000 words. */
+export const ASK_BOOK_CHARS = 700_000;
 
 export interface AskTurn {
   question: string;
@@ -20,7 +24,7 @@ export interface AskTurn {
 }
 
 export interface AskInput {
-  /** What the reader selected. */
+  /** What the reader selected; empty for a question about the book. */
   passage: string;
   /** The text read before the current page, or the latest part of it. */
   earlier: string;
@@ -30,11 +34,15 @@ export interface AskInput {
   targetLang: string;
 }
 
-export const buildAskSystemPrompt = (
-  targetLang: string,
-) => `You help a reader who is in the middle of a book. They selected a passage and ask a question about it.
+export const buildAskSystemPrompt = (targetLang: string, aboutBook = false) => `${
+  aboutBook
+    ? `You help a reader who is in the middle of a book. They ask a question about what they have read so far.
+You are given the text they have read (earlierText) and their earlier questions (conversation).
+Answer in plain words, in at most 150 words, and say roughly where in the text the answer comes from, such as the chapter.`
+    : `You help a reader who is in the middle of a book. They selected a passage and ask a question about it.
 You are given the text they have read before it (earlierText), the passage, and their earlier questions about it (conversation).
-Answer in plain words, in at most 120 words.
+Answer in plain words, in at most 120 words.`
+}
 Use only the text given and general knowledge about words, people, places and ideas. If the answer is not in the text read so far, say it is not clear yet. Never say or hint at what happens later in the book, and never guess at it, even if you think you know the book.
 Write in ${targetLang}. Reply with plain text only: no markdown, no lists, no headings.`;
 
@@ -48,14 +56,15 @@ export const askAboutPassage = async (
   // never fires into tauriFetch.
   const controller = new AbortController();
   const abort = () => controller.abort();
-  const timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
+  const aboutBook = !input.passage;
+  const timer = setTimeout(abort, aboutBook ? BOOK_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
   signal.addEventListener('abort', abort, { once: true });
   try {
     const reply = await generateChatText(translator, {
-      system: buildAskSystemPrompt(input.targetLang),
+      system: buildAskSystemPrompt(input.targetLang, aboutBook),
       prompt: JSON.stringify({
         earlierText: input.earlier,
-        passage: input.passage,
+        ...(aboutBook ? {} : { passage: input.passage }),
         conversation: input.history,
         question: input.question,
       }),

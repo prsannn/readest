@@ -14,6 +14,9 @@ import type { CoverSearchEngine } from '@/services/metadata/coverSearch';
 import type { NotebookTab } from '@/store/notebookStore';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
 import type { AnkiProfileSettings } from '@/services/vocabulary/types';
+import type { ReadingGoals } from '@/services/goals/goals';
+import type { SavedLook } from '@/services/looks/looks';
+import type { NotesDocSettings } from '@/services/notesdoc/notesDoc';
 
 export type ThemeType = 'light' | 'dark' | 'auto';
 export type LibraryViewModeType = 'grid' | 'list';
@@ -714,6 +717,9 @@ export interface SystemSettings {
   readestCloud?: ReadestCloudSettings;
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
+  readingGoals?: ReadingGoals;
+  savedLooks?: SavedLook[];
+  notesDocs?: NotesDocSettings;
   s3: S3Settings;
   onedrive: OneDriveSettings;
   icloud: ICloudSettings;

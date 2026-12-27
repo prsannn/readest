@@ -31,7 +31,11 @@ vi.mock('@/services/dictionaries/providers/contextProvider', () => ({
   getAITranslator: translatorMock,
 }));
 vi.mock('@/services/recap/recap', () => ({ collectStoryText: collectMock }));
-vi.mock('@/services/ask/ask', () => ({ ASK_CONTEXT_CHARS: 500, askAboutPassage: askMock }));
+vi.mock('@/services/ask/ask', () => ({
+  ASK_CONTEXT_CHARS: 500,
+  ASK_BOOK_CHARS: 9000,
+  askAboutPassage: askMock,
+}));
 vi.mock('@/store/readerProgressStore', () => ({ getBookProgress: progressMock }));
 vi.mock('@/store/bookDataStore', () => ({
   useBookDataStore: { getState: () => ({ getBookData: bookDataMock }) },
@@ -124,5 +128,24 @@ describe('AskDialog', () => {
     await act(async () => screen.getByText('What does this mean?').click());
     await waitFor(() => expect(screen.getByText('He fears being heard.')).toBeTruthy());
     expect(askMock.mock.calls[1]![1].history).toEqual([]);
+  });
+
+  it('answers about the whole book so far, and keeps the chat with the book', async () => {
+    localStorage.clear();
+    const openBook = () =>
+      act(async () => setAskDialogVisible(true, { bookKey: 'hash-1', text: '' }));
+    render(<AskDialog />);
+    await openBook();
+    await act(async () => screen.getByText('What are the main points so far?').click());
+    await waitFor(() => screen.getByText('He fears being heard.'));
+    expect(collectMock).toHaveBeenCalledWith({}, 'epubcfi(/6/8)', 9000);
+    expect(askMock.mock.calls[0]![1]).toMatchObject({ passage: '' });
+
+    await act(async () => setAskDialogVisible(false));
+    await openBook();
+    expect(screen.getByText('He fears being heard.')).toBeTruthy();
+    await act(async () => screen.getByText('Clear chat').click());
+    expect(screen.queryByText('He fears being heard.')).toBeNull();
+    expect(screen.getByText('What are the main points so far?')).toBeTruthy();
   });
 });

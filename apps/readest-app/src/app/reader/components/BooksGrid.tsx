@@ -47,6 +47,7 @@ import FootnotePopup from './FootnotePopup';
 import HintInfo from './HintInfo';
 import ReadingRuler from './ReadingRuler';
 import DoubleBorder from './DoubleBorder';
+import NotesDocSync from './NotesDocSync';
 import ReadingStatsTracker from './ReadingStatsTracker';
 
 interface BooksGridProps {
@@ -366,6 +367,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
         gridInsets={chromeGridInsets}
       />
       <ReadingStatsTracker bookKey={bookKey} />
+      <NotesDocSync bookKey={bookKey} />
     </div>
   );
 };

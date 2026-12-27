@@ -26,6 +26,7 @@ import { getSysFontsList, setSystemUIVisibility } from '@/utils/bridge';
 import { AboutWindow } from '@/components/AboutWindow';
 import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
+import { NotesDialog } from '@/components/notes/NotesDialog';
 import AnalysisDialog from './AnalysisDialog';
 import ArgCheckDialog from './ArgCheckDialog';
 import AskDialog from './AskDialog';
@@ -183,6 +184,13 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
         <AskDialog />
         <ArgCheckDialog />
         <AnalysisDialog />
+        <NotesDialog
+          onOpen={(book, cfi) => {
+            const { bookKeys, getView } = useReaderStore.getState();
+            const key = bookKeys.find((k) => k.startsWith(book.hash));
+            if (key) void getView(key)?.goTo(cfi);
+          }}
+        />
         <KeyboardShortcutsHelp />
         <UpdaterWindow />
         <ProofreadRulesManager />

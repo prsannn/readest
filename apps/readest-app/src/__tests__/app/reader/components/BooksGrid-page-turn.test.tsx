@@ -81,6 +81,7 @@ vi.mock('@/app/reader/components/BookmarkPullDown', () => h.stub);
 vi.mock('@/app/reader/components/ReadingRuler', () => h.stub);
 vi.mock('@/app/reader/components/DoubleBorder', () => h.stub);
 vi.mock('@/app/reader/components/ReadingStatsTracker', () => h.stub);
+vi.mock('@/app/reader/components/NotesDocSync', () => h.stub);
 
 import BooksGrid from '@/app/reader/components/BooksGrid';
 import { clearBookProgress, setBookProgress } from '@/store/readerProgressStore';

@@ -12,7 +12,7 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import type { FileSyncProvider } from '@/services/sync/file/provider';
-import { createGoogleDriveProvider, type FetchFn } from './GoogleDriveProvider';
+import { createGoogleDriveProvider, type DriveAuth, type FetchFn } from './GoogleDriveProvider';
 import { createGoogleDriveAuth } from './googleDriveAuth';
 import { WebDriveAuth } from './WebDriveAuth';
 import { createDriveTokenPersistence } from './driveTokenStore';
@@ -52,7 +52,11 @@ export const getGoogleWebClientId = (): string | undefined =>
 const resolveFetch = (): FetchFn =>
   (isTauriAppPlatform() ? tauriFetch : globalThis.fetch) as unknown as FetchFn;
 
-export const buildGoogleDriveProvider = async (): Promise<FileSyncProvider | null> => {
+/** The signed-in Google account, or null where Drive isn't available. */
+export const buildGoogleDriveAuth = async (): Promise<{
+  auth: DriveAuth;
+  fetchFn: FetchFn;
+} | null> => {
   // Web: token from the full-page redirect flow, kept in sessionStorage, read by
   // WebDriveAuth. Buffered I/O (createGoogleDriveProvider omits the Tauri-only
   // streaming methods off-Tauri); the Drive REST API is CORS-enabled so plain
@@ -62,7 +66,7 @@ export const buildGoogleDriveProvider = async (): Promise<FileSyncProvider | nul
     // Bind to the global so `this.fetchFn(...)` inside the provider doesn't call
     // window.fetch with the wrong receiver ("Illegal invocation").
     const fetchFn = globalThis.fetch.bind(globalThis) as unknown as FetchFn;
-    return createGoogleDriveProvider(new WebDriveAuth(fetchFn), fetchFn);
+    return { auth: new WebDriveAuth(fetchFn), fetchFn };
   }
 
   const clientId = getGoogleClientId();
@@ -74,6 +78,10 @@ export const buildGoogleDriveProvider = async (): Promise<FileSyncProvider | nul
   if (!persistence) return null;
 
   const fetchFn = resolveFetch();
-  const auth = createGoogleDriveAuth({ clientId, fetchFn, persistence });
-  return createGoogleDriveProvider(auth, fetchFn);
+  return { auth: createGoogleDriveAuth({ clientId, fetchFn, persistence }), fetchFn };
+};
+
+export const buildGoogleDriveProvider = async (): Promise<FileSyncProvider | null> => {
+  const access = await buildGoogleDriveAuth();
+  return access && createGoogleDriveProvider(access.auth, access.fetchFn);
 };

@@ -22,6 +22,7 @@ import SubPageHeader from '@/components/settings/SubPageHeader';
 import { formatDuration } from '@/utils/duration';
 import { eventDispatcher } from '@/utils/event';
 import { getLocale } from '@/utils/misc';
+import ReadingGoals from './ReadingGoals';
 import ReadingTimeChart from './ReadingTimeChart';
 import ReadingHeatmap from './ReadingHeatmap';
 import ReadingCalendar from './ReadingCalendar';
@@ -312,6 +313,7 @@ const ReadingStatsContent: React.FC<ReadingStatsContentProps> = ({ page, onPage 
 
   return (
     <div ref={contentRef} className='flex flex-col gap-6 pb-6'>
+      <ReadingGoals daily={daily} />
       <BoxedList title={_('Reading Time')} innerClassName='pe-4 py-4'>
         <ReadingTimeChart daily={daily} />
       </BoxedList>
