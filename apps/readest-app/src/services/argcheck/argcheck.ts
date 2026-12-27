@@ -36,7 +36,7 @@ export const buildArgCheckSystemPrompt = (
 ) => `You test the reasoning in a passage a reader selected from a book. You are given the text they have read before it (earlierText) and the passage.
 Judge the reasoning, not the person who wrote it. Do not praise it and do not be polite about it. Find the real weaknesses: claims without evidence, unstated assumptions, loaded wording, one-sided choice of examples, a cause assumed from a correlation, a leap from some cases to all, and any other named fallacy that applies. Say which of these you found and quote the few words where it happens. If you find none, say so.
 Then give the strongest honest case for the passage and the strongest honest case against it, as a thoughtful supporter and a thoughtful critic would each put it. Do not weaken either side.
-If the passage makes no argument, because it only describes events or scenes, write "This passage makes no argument." under CLAIM and answer the other three in one short line each.
+If the passage makes no argument, because it only describes something, asks a question or leads into what follows, reply with exactly "CLAIM: NONE" and nothing else.
 Use only the text given and well established general knowledge. Mark anything you cannot check from the text as unverified. Never say or hint at what happens later in the book, and never guess at it.
 Answer in at most 220 words, in exactly this form, each label at the start of its own line:
 CLAIM: the main claim, in one sentence.
@@ -54,7 +54,8 @@ const LABELS: Array<[ArgCheckKey, string]> = [
 
 /**
  * Splits a reply into its four labelled sections. Returns null when any is
- * missing, so the caller can show the reply as it came.
+ * missing, so the caller can show the reply as it came, and an empty list when
+ * the passage makes no argument.
  */
 export const parseArgCheck = (text: string): ArgCheckSection[] | null => {
   const labelPattern = new RegExp(
@@ -73,6 +74,7 @@ export const parseArgCheck = (text: string): ArgCheckSection[] | null => {
     }
   }
   const sections = found.map((section) => ({ ...section, body: section.body.trim() }));
+  if (sections[0]?.key === 'claim' && /^none\W*$/i.test(sections[0].body)) return [];
   const keys = sections.map((section) => section.key);
   if (!LABELS.every(([key]) => keys.includes(key))) return null;
   return sections;

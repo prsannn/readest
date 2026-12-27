@@ -71,6 +71,7 @@ describe('checkArgument', () => {
     const system = buildArgCheckSystemPrompt('en');
     expect(system).toMatch(/do not praise/i);
     expect(system).toMatch(/makes no argument/i);
+    expect(system).toContain('CLAIM: NONE');
   });
 
   it('asks for the reply in the target language, in at most 220 words', () => {
@@ -148,5 +149,13 @@ describe('parseArgCheck', () => {
 
   it('returns null when a section is missing', () => {
     expect(parseArgCheck('CLAIM: A.\nFOR: B.')).toBeNull();
+  });
+
+  it.each([
+    'CLAIM: NONE',
+    '**Claim:** None.',
+    'CLAIM: NONE\nWEAK POINTS: None.\nFOR: x\nAGAINST: y',
+  ])('returns no sections when the passage makes no argument: %s', (text) => {
+    expect(parseArgCheck(text)).toEqual([]);
   });
 });

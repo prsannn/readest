@@ -124,4 +124,12 @@ describe('ArgCheckDialog', () => {
     await act(async () => screen.getByText('Copy').click());
     expect(writeText).toHaveBeenCalledWith(REPLY);
   });
+
+  it('says so in one line when the passage makes no argument', async () => {
+    checkMock.mockResolvedValue('CLAIM: NONE');
+    await open();
+    await waitFor(() => screen.getByText(/This passage makes no argument/));
+    expect(screen.queryByText('Weak points')).toBeNull();
+    expect(screen.queryByText('Copy')).toBeNull();
+  });
 });

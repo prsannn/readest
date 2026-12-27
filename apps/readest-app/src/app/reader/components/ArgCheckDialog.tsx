@@ -157,7 +157,9 @@ export const ArgCheckDialog: React.FC = () => {
           )}
           {status === 'done' && (
             <>
-              {sections ? (
+              {sections?.length === 0 ? (
+                <p>{_('This passage makes no argument. Select one that claims something.')}</p>
+              ) : sections ? (
                 sections.map((section) => (
                   <div key={section.key} className='flex flex-col gap-1'>
                     <h3 className={clsx('text-sm font-semibold')}>{headings[section.key]}</h3>
@@ -167,11 +169,17 @@ export const ArgCheckDialog: React.FC = () => {
               ) : (
                 <p className='whitespace-pre-line'>{reply}</p>
               )}
-              <div>
-                <button type='button' className='btn btn-sm btn-ghost eink-bordered' onClick={copy}>
-                  {copied ? _('Copied') : _('Copy')}
-                </button>
-              </div>
+              {sections?.length !== 0 && (
+                <div>
+                  <button
+                    type='button'
+                    className='btn btn-sm btn-ghost eink-bordered'
+                    onClick={copy}
+                  >
+                    {copied ? _('Copied') : _('Copy')}
+                  </button>
+                </div>
+              )}
               <p className='text-xs opacity-60'>
                 {_('An AI check of the reasoning, not a verdict. It uses only what you have read.')}
               </p>
