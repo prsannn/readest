@@ -337,6 +337,7 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
         if (isEinkDevice()) setTheme(R.style.Theme_readest_Eink)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        requestFullRefreshRate()
 
         handleIncomingIntent(intent)
 
@@ -384,6 +385,23 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
                 }
             }
         )
+    }
+
+    /**
+     * Asks for the screen's fastest mode. Phones run apps that don't ask at 60 Hz,
+     * which halves the frames of every scroll and page turn on a 120 Hz screen.
+     * The system still slows down for battery saver or a still screen.
+     */
+    @Suppress("DEPRECATION")
+    private fun requestFullRefreshRate() {
+        if (isEinkDevice()) return
+        val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display
+            else windowManager.defaultDisplay
+        val now = screen?.mode ?: return
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
