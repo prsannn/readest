@@ -15,6 +15,7 @@ import type { NotebookTab } from '@/store/notebookStore';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
 import type { AnkiProfileSettings } from '@/services/vocabulary/types';
 import type { ReadingGoals } from '@/services/goals/goals';
+import type { ReadingReminder } from '@/services/goals/reminder';
 import type { SavedLook } from '@/services/looks/looks';
 import type { NotesDocSettings } from '@/services/notesdoc/notesDoc';
 
@@ -718,6 +719,7 @@ export interface SystemSettings {
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
   readingGoals?: ReadingGoals;
+  readingReminder?: ReadingReminder;
   savedLooks?: SavedLook[];
   notesDocs?: NotesDocSettings;
   s3: S3Settings;

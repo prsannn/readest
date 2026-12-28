@@ -777,6 +777,29 @@ pub struct BookshelfWidgetCatalog {
     pub labels: BookshelfWidgetCatalogLabels,
 }
 
+/// The daily reading reminder, its wording already localized by JS.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetReadingReminderRequest {
+    pub enabled: bool,
+    pub hour: u8,
+    pub minute: u8,
+    pub title: String,
+    pub body: String,
+    pub channel_name: String,
+    /// The last day the goal was met, `YYYY-MM-DD`; `None` keeps the one held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub met_on: Option<String>,
+    /// Whether to ask for the notification permission.
+    #[serde(default)]
+    pub ask: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SetReadingReminderResponse {
+    pub allowed: bool,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateReadingWidgetRequest {

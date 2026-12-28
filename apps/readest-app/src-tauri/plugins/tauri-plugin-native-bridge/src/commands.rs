@@ -491,6 +491,14 @@ pub(crate) async fn set_bookshelf_widget_catalog<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn set_reading_reminder<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetReadingReminderRequest,
+) -> Result<SetReadingReminderResponse> {
+    app.native_bridge().set_reading_reminder(payload)
+}
+
+#[command]
 pub(crate) async fn update_reading_widget<R: Runtime>(
     app: AppHandle<R>,
     payload: UpdateReadingWidgetRequest,

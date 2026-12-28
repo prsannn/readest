@@ -532,6 +532,13 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(())
     }
 
+    pub fn set_reading_reminder(
+        &self,
+        _payload: SetReadingReminderRequest,
+    ) -> crate::Result<SetReadingReminderResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn update_reading_widget(
         &self,
         _payload: UpdateReadingWidgetRequest,

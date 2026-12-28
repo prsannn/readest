@@ -67,6 +67,7 @@ const COMMANDS: &[&str] = &[
     "query_pen_capabilities",
     "start_raw_drawing",
     "stop_raw_drawing",
+    "set_reading_reminder",
     "update_reading_widget",
     "get_reading_widget_instances",
     "set_reading_widget_catalog",

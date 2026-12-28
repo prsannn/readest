@@ -108,6 +108,7 @@ import { AboutWindow } from '@/components/AboutWindow';
 import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
 import { NotesDialog } from '@/components/notes/NotesDialog';
+import { refreshReminder } from '@/services/goals/reminder';
 import { useOpenBook } from './hooks/useOpenBook';
 import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
@@ -397,6 +398,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // restores the library background, and whenever the library texture — or the
   // reader/global texture it inherits when unset — changes from the Color panel.
   const { applyBackgroundTexture } = useBackgroundTexture();
+  // Android drops the reminder's alarm when it force stops the app.
+  useEffect(() => {
+    if (libraryLoaded && appService?.isAndroidApp) refreshReminder(_);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryLoaded, appService]);
+
   useEffect(() => {
     applyBackgroundTexture(envConfig, getLibraryViewSettings(settings));
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -628,6 +628,15 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(Into::into)
     }
 
+    pub fn set_reading_reminder(
+        &self,
+        payload: SetReadingReminderRequest,
+    ) -> crate::Result<SetReadingReminderResponse> {
+        self.0
+            .run_mobile_plugin("set_reading_reminder", payload)
+            .map_err(Into::into)
+    }
+
     pub fn update_reading_widget(
         &self,
         payload: UpdateReadingWidgetRequest,

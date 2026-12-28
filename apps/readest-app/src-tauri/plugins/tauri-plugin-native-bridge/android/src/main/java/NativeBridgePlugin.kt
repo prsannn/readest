@@ -90,6 +90,20 @@ class RenderPdfCoverArgs {
 }
 
 @InvokeArg
+class ReadingReminderArgs {
+    var enabled: Boolean = false
+    var hour: Int = 20
+    var minute: Int = 0
+    var title: String = ""
+    var body: String = ""
+    var channelName: String = ""
+    // The last day the goal was met, YYYY-MM-DD; null keeps the one held.
+    var metOn: String? = null
+    // Whether to ask for the notification permission.
+    var ask: Boolean = false
+}
+
+@InvokeArg
 class MulticastLockArgs {
     var acquire: Boolean = false
 }
@@ -314,6 +328,7 @@ interface KeyDownInterceptor {
   permissions = [
     Permission(strings = [Manifest.permission.MANAGE_EXTERNAL_STORAGE], alias = "manageStorage"),
     Permission(strings = [AnkiDroidLink.PERMISSION], alias = "anki"),
+    Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications"),
   ]
 )
 class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
@@ -1711,6 +1726,30 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     fun set_bookshelf_widget_catalog(invoke: Invoke) {
         BookshelfWidgetStore.writeCatalog(activity, invoke.getArgs().toString())
         invoke.resolve()
+    }
+
+    /** Sets the daily reading reminder, and says whether its notification may be shown. */
+    @Command
+    fun set_reading_reminder(invoke: Invoke) {
+        val args = invoke.parseArgs(ReadingReminderArgs::class.java)
+        ReadingReminder.save(activity, args)
+        if (args.enabled && args.ask &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            getPermissionState("notifications") != PermissionState.GRANTED
+        ) {
+            requestPermissionForAlias("notifications", invoke, "reminderPermissionCallback")
+        } else {
+            resolveReminder(invoke)
+        }
+    }
+
+    @PermissionCallback
+    private fun reminderPermissionCallback(invoke: Invoke) = resolveReminder(invoke)
+
+    private fun resolveReminder(invoke: Invoke) {
+        val allowed = androidx.core.app.NotificationManagerCompat.from(activity)
+            .areNotificationsEnabled()
+        invoke.resolve(JSObject().apply { put("allowed", allowed) })
     }
 
     @Command

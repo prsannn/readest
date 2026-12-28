@@ -1,7 +1,12 @@
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { MdCheck } from 'react-icons/md';
-import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
+import {
+  BoxedList,
+  SettingsRow,
+  SettingsSelect,
+  SettingsSwitchRow,
+} from '@/components/settings/primitives';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveSysSettings } from '@/helpers/settings';
@@ -16,6 +21,13 @@ import {
   setYearlyGoal,
   type ReadingGoals as Goals,
 } from '@/services/goals/goals';
+import {
+  applyReminder,
+  DEFAULT_REMINDER,
+  parseTime,
+  timeOf,
+  type ReadingReminder,
+} from '@/services/goals/reminder';
 import { toDateKey } from '@/services/statistics/readingStats';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -37,6 +49,11 @@ const ReadingGoals: React.FC<{ daily: Map<string, number> }> = ({ daily }) => {
     () => useSettingsStore.getState().settings.readingGoals ?? DEFAULT_GOALS,
   );
   const [finished, setFinished] = useState(0);
+  const [reminder, setReminder] = useState<ReadingReminder>(
+    () => useSettingsStore.getState().settings.readingReminder ?? DEFAULT_REMINDER,
+  );
+  const [blocked, setBlocked] = useState(false);
+  const hasReminder = !!appService?.isAndroidApp;
 
   useEffect(() => {
     let cancelled = false;
@@ -52,14 +69,40 @@ const ReadingGoals: React.FC<{ daily: Map<string, number> }> = ({ daily }) => {
     };
   }, [appService]);
 
+  const today = toDateKey(new Date());
+  const secondsToday = daily.get(today) ?? 0;
+
+  const setPhoneReminder = async (next: ReadingReminder, forGoals: Goals, ask: boolean) => {
+    const goalToday = goalOn(forGoals, today);
+    try {
+      const allowed = await applyReminder(next, {
+        goal: goalToday,
+        metOn: secondsToday >= goalToday * 60 ? today : '',
+        ask,
+        _,
+      });
+      setBlocked(next.enabled && !allowed);
+    } catch (err) {
+      console.warn('Failed to set the reading reminder:', err);
+      setBlocked(next.enabled);
+    }
+  };
+
   const save = (next: Goals) => {
     setGoals(next);
     void saveSysSettings(envConfig, 'readingGoals', next);
+    // The reminder names the goal, and stays silent once it is met.
+    if (hasReminder && reminder.enabled) void setPhoneReminder(reminder, next, false);
   };
 
-  const today = toDateKey(new Date());
+  const saveReminder = (next: ReadingReminder) => {
+    setReminder(next);
+    void saveSysSettings(envConfig, 'readingReminder', next);
+    void setPhoneReminder(next, goals, next.enabled && !reminder.enabled);
+  };
+
   const goal = goalOn(goals, today);
-  const minutes = Math.floor((daily.get(today) ?? 0) / 60);
+  const minutes = Math.floor(secondsToday / 60);
   const share = Math.min(1, minutes / goal);
   const met = minutes >= goal;
   const streaks = goalStreaks(daily, goals);
@@ -164,6 +207,37 @@ const ReadingGoals: React.FC<{ daily: Map<string, number> }> = ({ daily }) => {
           ariaLabel={_('Yearly Goal')}
         />
       </SettingsRow>
+      {hasReminder && (
+        <SettingsSwitchRow
+          label={_('Daily Reminder')}
+          description={_('Only if the goal is not met.')}
+          checked={reminder.enabled}
+          onChange={() => saveReminder({ ...reminder, enabled: !reminder.enabled })}
+        />
+      )}
+      {hasReminder && reminder.enabled && (
+        <SettingsRow label={_('Reminder Time')}>
+          <input
+            type='time'
+            className='input input-sm input-bordered eink-bordered'
+            aria-label={_('Reminder Time')}
+            value={timeOf(reminder)}
+            onChange={(e) => {
+              const time = parseTime(e.target.value);
+              if (time) saveReminder({ ...reminder, ...time });
+            }}
+          />
+        </SettingsRow>
+      )}
+      {hasReminder && reminder.enabled && (
+        <p className={clsx('py-3 pe-4 text-sm', blocked ? 'text-error' : 'text-base-content/70')}>
+          {blocked
+            ? _('Notifications are off for this app. Allow them in the settings of your phone.')
+            : _(
+                'If it does not come, allow this app to run in the background in the battery settings of your phone.',
+              )}
+        </p>
+      )}
     </BoxedList>
   );
 };

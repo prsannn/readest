@@ -66,6 +66,7 @@ permissions = [
   "allow-query-pen-capabilities",
   "allow-start-raw-drawing",
   "allow-stop-raw-drawing",
+  "allow-set-reading-reminder",
   "allow-update-reading-widget",
   "allow-get-reading-widget-instances",
   "allow-set-reading-widget-catalog",

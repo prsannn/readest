@@ -667,6 +667,26 @@ export interface UpdateReadingWidgetRequest {
   tts?: BookshelfWidgetTts;
 }
 
+export interface SetReadingReminderRequest {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  title: string;
+  body: string;
+  channelName: string;
+  /** The last day the goal was met, YYYY-MM-DD; left out, the one held stays. */
+  metOn?: string;
+  /** Whether to ask for the notification permission. */
+  ask?: boolean;
+}
+
+/** Sets the daily reading reminder. Android only. */
+export async function setReadingReminder(
+  request: SetReadingReminderRequest,
+): Promise<{ allowed: boolean }> {
+  return invoke('plugin:native-bridge|set_reading_reminder', { payload: request });
+}
+
 /** `failed` is 1 when the cover couldn't be written (0 on iOS/desktop). */
 export async function updateReadingWidget(
   request: UpdateReadingWidgetRequest,

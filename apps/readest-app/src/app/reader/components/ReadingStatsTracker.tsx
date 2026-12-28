@@ -7,6 +7,8 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { goalJustMet } from '@/services/goals/announce';
+import { refreshReminder } from '@/services/goals/reminder';
+import { toDateKey } from '@/services/statistics/readingStats';
 import { useAuth } from '@/context/AuthContext';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
 import { TrackerCore, type FlushedEvent } from '@/services/statistics/trackerCore';
@@ -194,6 +196,7 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
       schedulePush();
       const met = await goalJustMet(db, useSettingsStore.getState().settings.readingGoals);
       if (met) {
+        refreshReminder(_, toDateKey(new Date()));
         eventDispatcher.dispatch('toast', {
           type: 'success',
           message: met.milestone

@@ -20,6 +20,17 @@
 
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
 
+    <!-- The daily reading reminder: it rings at the time the reader chose, and
+         is set again after a restart, which clears every alarm. Google Play
+         keeps USE_EXACT_ALARM for alarm and calendar apps; this fork is not
+         published there. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <application>
         <!-- Receives the EXTRA_CHOSEN_COMPONENT callback from the
              browser-excluding dictionary chooser so the user's pick is
@@ -27,6 +38,16 @@
         <receiver
             android:name="com.readest.native_bridge.LookupChoiceReceiver"
             android:exported="false" />
+        <receiver
+            android:name="com.readest.native_bridge.ReadingReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="com.readest.native_bridge.BookshelfWidgetProvider"
             android:label="@string/widget_label"

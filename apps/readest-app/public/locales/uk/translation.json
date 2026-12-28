@@ -3483,5 +3483,22 @@
   "{{finished}} of {{goal}}": "__STRING_NOT_TRANSLATED__",
   "{{minutes}} min to go today.": "__STRING_NOT_TRANSLATED__",
   "{{number}} books": "__STRING_NOT_TRANSLATED__",
-  "{{number}} of {{total}} known": "__STRING_NOT_TRANSLATED__"
+  "{{number}} of {{total}} known": "__STRING_NOT_TRANSLATED__",
+  "At a glance": "__STRING_NOT_TRANSLATED__",
+  "Chosen: {{option}}": "__STRING_NOT_TRANSLATED__",
+  "Daily Reminder": "__STRING_NOT_TRANSLATED__",
+  "If": "__STRING_NOT_TRANSLATED__",
+  "If it does not come, allow this app to run in the background in the battery settings of your phone.": "__STRING_NOT_TRANSLATED__",
+  "Most connected: {{idea}}, with {{number}} links.": "__STRING_NOT_TRANSLATED__",
+  "None of these rests on weak evidence alone.": "__STRING_NOT_TRANSLATED__",
+  "Notifications are off for this app. Allow them in the settings of your phone.": "__STRING_NOT_TRANSLATED__",
+  "Only if the goal is not met.": "__STRING_NOT_TRANSLATED__",
+  "Reading reminder": "__STRING_NOT_TRANSLATED__",
+  "Reminder Time": "__STRING_NOT_TRANSLATED__",
+  "Resting on weak evidence: {{number}} of {{total}}.": "__STRING_NOT_TRANSLATED__",
+  "Show an answer": "__STRING_NOT_TRANSLATED__",
+  "Tap a box to go to its place in the book.": "__STRING_NOT_TRANSLATED__",
+  "This report was made before diagrams. Analyse again to get one.": "__STRING_NOT_TRANSLATED__",
+  "Time to read": "__STRING_NOT_TRANSLATED__",
+  "Your goal today is {{minutes}} minutes.": "__STRING_NOT_TRANSLATED__"
 }
