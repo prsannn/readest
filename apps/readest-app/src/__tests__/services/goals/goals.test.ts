@@ -39,13 +39,34 @@ describe('goalOn and setDailyGoal', () => {
 describe('goalStreaks', () => {
   it('counts days that met the goal, and lets today be unfinished', () => {
     const daily = read({ 5: 12, 6: 10, 7: 9, 8: 10, 9: 30, 10: 3 });
-    expect(goalStreaks(daily, DEFAULT_GOALS, day(10))).toEqual({ current: 2, longest: 2 });
+    expect(goalStreaks(daily, DEFAULT_GOALS, day(10))).toMatchObject({ current: 4, longest: 4 });
     expect(goalStreaks(read({ 9: 10, 10: 10 }), DEFAULT_GOALS, day(10)).current).toBe(2);
   });
 
-  it('breaks after a missed day', () => {
+  it('breaks after two missed days in a row', () => {
     const daily = read({ 1: 10, 2: 10, 3: 10, 9: 10 });
-    expect(goalStreaks(daily, DEFAULT_GOALS, day(11))).toEqual({ current: 0, longest: 3 });
+    expect(goalStreaks(daily, DEFAULT_GOALS, day(12))).toMatchObject({ current: 0, longest: 3 });
+  });
+
+  it('forgives one missed day a week, and counts only the days read', () => {
+    const daily = read({ 1: 10, 2: 10, 4: 10, 5: 10 });
+    const streak = goalStreaks(daily, DEFAULT_GOALS, day(5));
+    expect(streak).toMatchObject({ current: 4, longest: 4 });
+    expect([...streak.rests]).toEqual([key(3)]);
+  });
+
+  it('breaks at a second missed day within the week', () => {
+    const daily = read({ 1: 10, 3: 10, 5: 10, 6: 10 });
+    expect(goalStreaks(daily, DEFAULT_GOALS, day(6)).current).toBe(3);
+    // Seven days on, another one is forgiven.
+    const later = read({ 1: 10, 3: 10, 4: 10, 5: 10, 6: 10, 7: 10, 8: 10, 10: 10 });
+    expect(goalStreaks(later, DEFAULT_GOALS, day(10)).current).toBe(8);
+  });
+
+  it('keeps the streak the day after a missed day, until today is over', () => {
+    const daily = read({ 7: 10, 8: 10 });
+    expect(goalStreaks(daily, DEFAULT_GOALS, day(10)).current).toBe(2);
+    expect(goalStreaks(daily, DEFAULT_GOALS, day(11)).current).toBe(0);
   });
 
   it('judges each day by the goal it had', () => {
@@ -55,7 +76,7 @@ describe('goalStreaks', () => {
   });
 
   it('has no streak without reading', () => {
-    expect(goalStreaks(new Map(), DEFAULT_GOALS, day(1))).toEqual({ current: 0, longest: 0 });
+    expect(goalStreaks(new Map(), DEFAULT_GOALS, day(1))).toMatchObject({ current: 0, longest: 0 });
   });
 });
 
