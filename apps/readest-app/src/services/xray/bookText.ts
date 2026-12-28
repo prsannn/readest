@@ -74,8 +74,8 @@ class SectionText {
     return this.nodes[low]!;
   }
 
-  /** The CFI of the character at `offset`. */
-  cfiAt(offset: number): string {
+  /** Its node, and where in the node's own text, of the character at `offset`. */
+  private pointAt(offset: number): [Text, number] {
     const { node, start, trimmed } = this.nodeAt(offset);
     const { data } = node;
     // Walk the node's own white space back in.
@@ -84,8 +84,17 @@ class SectionText {
       if (/\s/.test(data[raw]!)) while (/\s/.test(data[raw + 1] ?? '')) raw++;
       raw++;
     }
+    return [node, raw];
+  }
+
+  /** The CFI of the character at `offset`, or of the text from there to `end`. */
+  cfiAt(offset: number, end?: number): string {
     const range = this.doc.createRange();
-    range.setStart(node, raw);
+    range.setStart(...this.pointAt(offset));
+    if (end !== undefined && end > offset) {
+      const [node, raw] = this.pointAt(Math.min(end, this.text.length) - 1);
+      range.setEnd(node, Math.min(raw + 1, node.length));
+    }
     return CFI.joinIndir(this.baseCfi, CFI.fromRange(range));
   }
 
@@ -120,7 +129,20 @@ interface Landmarks {
   resolveHref?(href: string): { index: number } | null | Promise<{ index: number } | null>;
 }
 // Landmarks of what isn't the story, and of where it starts (EPUB 3 and EPUB 2).
-const ASIDES = new Set(['cover', 'titlepage', 'title-page', 'toc', 'copyright-page', 'colophon']);
+const ASIDES = new Set([
+  'cover',
+  'titlepage',
+  'title-page',
+  'toc',
+  'copyright-page',
+  'colophon',
+  'endnotes',
+  'footnotes',
+  'notes',
+  'rearnotes',
+  'bibliography',
+  'index',
+]);
 const BODY = new Set(['bodymatter', 'text']);
 
 const storyOf = new WeakMap<BookDoc, Promise<(index: number) => boolean>>();

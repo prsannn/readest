@@ -14,6 +14,7 @@ import type { CoverSearchEngine } from '@/services/metadata/coverSearch';
 import type { NotebookTab } from '@/store/notebookStore';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
 import type { AnkiProfileSettings } from '@/services/vocabulary/types';
+import type { BookGuides } from '@/services/analysis/guides';
 import type { ReadingGoals } from '@/services/goals/goals';
 import type { ReadingReminder } from '@/services/goals/reminder';
 import type { SavedLook } from '@/services/looks/looks';
@@ -721,6 +722,8 @@ export interface SystemSettings {
   readingGoals?: ReadingGoals;
   /** See `OffToday` in the library's shelves: book hash to page. */
   offToday?: Record<string, number>;
+  /** The guides to books that can be skimmed, by book hash. */
+  guides?: BookGuides;
   readingReminder?: ReadingReminder;
   savedLooks?: SavedLook[];
   notesDocs?: NotesDocSettings;

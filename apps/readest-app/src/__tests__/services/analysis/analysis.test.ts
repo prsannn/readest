@@ -7,7 +7,12 @@ vi.mock('@/services/translators/custom/openaiCompatible', async (importOriginal)
     await importOriginal<typeof import('@/services/translators/custom/openaiCompatible')>();
   return { ...actual, generateChatText: chatMock };
 });
-vi.mock('@/services/xray/bookText', () => ({ readPassages: passagesMock }));
+vi.mock('@/services/xray/bookText', () => ({
+  readPassages: passagesMock,
+  loadSection: async (_doc: unknown, index: number) => ({
+    cfiAt: (offset: number, end?: number) => `cfi-${index}+${offset}${end ? `-${end}` : ''}`,
+  }),
+}));
 
 import {
   analyseBook,
@@ -113,13 +118,16 @@ describe('collectBook', () => {
 });
 
 describe('buildAnalysisPrompt', () => {
-  const prompt = buildAnalysisPrompt('en');
+  const prompt = buildAnalysisPrompt('en', { marks: 130, chars: 354_000 });
   it('stops at fiction, asks for places, and bars invented sources', () => {
     expect(prompt).toMatch(/fiction/);
     expect(prompt).toContain('[[12]]');
     expect(prompt).toMatch(/never invent/i);
     expect(prompt).toMatch(/JSON/);
-    expect(prompt).toMatch(/under 15 words/);
+    expect(prompt).toMatch(/copied exactly/);
+    expect(prompt).toContain('There are 130 marks');
+    // A fifth of the book, in marks of 2,500 characters.
+    expect(prompt).toContain('at most 31 marks');
   });
 });
 
@@ -130,7 +138,7 @@ describe('parseAnalysis', () => {
     expect(result.map[0]).toMatchObject({ support: 'weak', at: 2 });
     expect(result.map[1]!.at).toBeUndefined();
     expect(result.map[1]!.support).toBeUndefined();
-    expect(result.weakest).toEqual({ text: 'Burial is read as belief.', at: 2 });
+    expect(result.weakest).toMatchObject({ text: 'Burial is read as belief.', at: 2 });
     expect(result.chapters.map((c) => [c.title, c.at, c.rating])).toEqual([
       ['One', 1, 'must'],
       ['Two', 3, 'skim'],
@@ -170,10 +178,10 @@ describe('analyseBook', () => {
     book(12);
   });
 
-  it('asks once, saves the result, and loads it again', async () => {
+  it('asks, has it checked, saves the result, and loads it again', async () => {
     chatMock.mockResolvedValue(JSON.stringify(raw));
     const saved = await run();
-    expect(chatMock).toHaveBeenCalledTimes(1);
+    expect(chatMock).toHaveBeenCalledTimes(2);
     expect(saved.chars).toBe(12_000);
     expect(await loadAnalysis(appService, target)).toEqual(saved);
     expect(runningAnalysis('h1')).toBeUndefined();
@@ -184,7 +192,7 @@ describe('analyseBook', () => {
     const first = run();
     expect(runningAnalysis('h1')).toBeDefined();
     expect(await run()).toEqual(await first);
-    expect(chatMock).toHaveBeenCalledTimes(1);
+    expect(chatMock).toHaveBeenCalledTimes(2);
   });
 
   it('can be cancelled, and saves nothing', async () => {
@@ -221,13 +229,14 @@ describe('analyseBook', () => {
       chatMock
         .mockResolvedValueOnce('notes one')
         .mockResolvedValueOnce('notes two')
-        .mockResolvedValueOnce(JSON.stringify(raw));
+        .mockResolvedValueOnce(JSON.stringify(raw))
+        .mockResolvedValueOnce('{}');
       const pending = run();
       await vi.advanceTimersByTimeAsync(1000);
       expect(chatMock).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(140_000);
       await pending;
-      expect(chatMock).toHaveBeenCalledTimes(3);
+      expect(chatMock).toHaveBeenCalledTimes(4);
       const { prompt } = chatMock.mock.calls[2]![1] as { prompt: string };
       expect(prompt).toContain('notes one');
       expect(prompt).toContain('notes two');
@@ -245,7 +254,13 @@ describe('analyseBook', () => {
 describe('analysisToText', () => {
   it('writes the whole report out for copying', async () => {
     const result = (await parseAnalysis(JSON.stringify(raw), 4))!;
-    const text = analysisToText({ result, marks, chars: 10_400, createdAt: 0 });
+    const { left: _left, map, ...rest } = result;
+    const text = analysisToText({
+      result: { ...rest, map: map.map(({ said: _said, span: _span, ...idea }) => idea) },
+      marks,
+      chars: 10_400,
+      createdAt: 0,
+    });
     for (const part of ['Religion began with death.', 'Burial implies belief', 'Why?', '25%']) {
       expect(text).toContain(part);
     }
@@ -298,5 +313,150 @@ describe('what the diagrams need', () => {
     files.set('old/analysis.json', JSON.stringify({ result: { ...raw }, marks, chars: 1 }));
     const old = await loadAnalysis(appService, { hash: 'old' } as Book);
     expect(old!.result.questions).toEqual([{ question: 'Why?', answer: '' }]);
+  });
+});
+
+describe('a guide', () => {
+  const words = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => `w${from + i}`).join(' ');
+  /** Eight pages of numbered words, so that every sentence stands in one place. */
+  const pages = Array.from({ length: 24 }, (_, i) => `${words(i * 100, 100)}. `);
+  const at = (word: string) => pages.join('').indexOf(`${word} `);
+  const idea = (extra: object = {}) => ({
+    title: 'Trade feeds people',
+    explain: 'Because it does.',
+    quote: words(210, 8),
+    from: 1,
+    to: 2,
+    question: 'Why?',
+    answer: 'So.',
+    ...extra,
+  });
+  const reply = (...ideas: object[]) =>
+    JSON.stringify({ type: 'argument', asks: 'What feeds us?', core: 'Trade.', ideas });
+  const make = (...replies: string[]) => {
+    for (const text of replies) chatMock.mockResolvedValueOnce(text);
+    return analyseBook({
+      appService,
+      translator,
+      book: { hash: 'g' } as Book,
+      bookDoc,
+      targetLang: 'en',
+    }).then((saved) => saved.result);
+  };
+  beforeEach(() => {
+    chatMock.mockReset();
+    chatMock.mockResolvedValue('{}');
+    passagesMock.mockImplementation(async function* () {
+      let position = 0;
+      for (const text of pages) {
+        position += text.length;
+        yield { position, text, cfiAt: () => 'mark' };
+      }
+    });
+  });
+
+  it('shows a quotation in the words of the book, and none that is not there', async () => {
+    const result = await make(
+      reply(
+        idea({ quote: `"${words(210, 8).toUpperCase()}!"` }),
+        idea({ quote: 'He never said any such thing' }),
+      ),
+    );
+    expect(result.asks).toBe('What feeds us?');
+    expect(result.map[0]!.quote).toMatchObject({
+      text: words(210, 8),
+      cfi: `cfi-0+${at('w210')}-${at('w210') + words(210, 8).length}`,
+    });
+    expect(result.map[1]!.quote).toBeUndefined();
+  });
+
+  it('starts and stops the pages where the AI says, not at the nearest mark', async () => {
+    const result = await make(
+      reply(
+        idea({ first: words(150, 6), last: words(394, 6) }),
+        idea({ first: 'not in the book at all' }),
+      ),
+    );
+    const { start, end } = result.map[0]!.read!;
+    expect([start, end]).toEqual([at('w150'), at('w399.') + 'w399.'.length]);
+    expect(result.map[1]!.read!.start).toBe(0);
+  });
+
+  it('draws a figure only with numbers the book prints', async () => {
+    const bars = (value: number) => ({
+      figure: {
+        kind: 'bars',
+        bars: [
+          { label: 'a', value: 12_345, shown: '12' },
+          { label: 'b', value, shown: 'b' },
+        ],
+      },
+    });
+    pages[3] = 'It was 12,345 then and 99 later. ';
+    const result = await make(reply(idea(bars(99)), idea(bars(98_765))));
+    expect(result.map.map(({ figure }) => figure?.kind)).toEqual(['bars', undefined]);
+  });
+
+  it('puts right what the pages say otherwise, and drops what they do not say', async () => {
+    const result = await make(
+      JSON.stringify({
+        ...JSON.parse(
+          reply(idea(), idea({ title: 'B' }), idea({ title: 'C' }), idea({ title: 'D' })),
+        ),
+        weakest: { text: 'w', item: 4 },
+        links: [
+          { from: 1, to: 2, label: 'gone' },
+          { from: 3, to: 4, label: 'stays' },
+        ],
+      }),
+      JSON.stringify({
+        ideas: [
+          { idea: 1, holds: 'yes' },
+          { idea: 2, holds: 'no' },
+          { idea: 3, holds: 'partly', title: 'C, but less', explain: 'Only a little.' },
+        ],
+      }),
+    );
+    expect(result.map.map(({ title }) => title)).toEqual([
+      'Trade feeds people',
+      'C, but less',
+      'D',
+    ]);
+    expect(result.weakest?.item).toBe(2);
+    expect(result.links).toEqual([{ from: 1, to: 2, label: 'stays' }]);
+    const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+    expect(prompt).toContain('IDEA 2: B');
+    expect(prompt).toContain(words(210, 8));
+  });
+
+  it('is copied whole, with what was not found in the book', async () => {
+    const result = await make(
+      reply(
+        idea({
+          proof: 'Tables.',
+          against: 'A critic.',
+          figure: { kind: 'chain', steps: ['a', 'b'] },
+        }),
+        idea({ quote: 'He never said any such thing' }),
+      ),
+    );
+    const text = analysisToText({ result, marks, chars: 10_400, createdAt: 0 });
+    for (const part of [
+      'What feeds us?',
+      `Quote: “${words(210, 8)}”`,
+      'Quote: none found',
+      'Figure: a > b',
+      'Proof: Tables.',
+      'Against: A critic.',
+      'Question: Why?\n   Answer: So.',
+    ]) {
+      expect(text).toContain(part);
+    }
+  });
+
+  it('stands without the check when that fails', async () => {
+    chatMock.mockResolvedValueOnce(reply(idea())).mockRejectedValueOnce(new Error('busy'));
+    expect((await make()).map).toHaveLength(1);
   });
 });
