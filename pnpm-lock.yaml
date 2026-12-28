@@ -76,6 +76,7 @@ patchedDependencies:
   '@assistant-ui/react@0.11.58': ebf0d45258276e4fea3fb9728bc087d5c74382e910b180b7492ffd33a8609d73
   '@vercel/og@1.0.3': 0e67e00049808bfeccc71fed5880e3ba4217b58633428be0d6d1e39b10543a25
   '@vitest/browser-playwright@4.1.12': ba80dfa02a2f596312c409dc49a59fee424d13d3b6dc65816dc633db49230d91
+  daisyui@5.7.22: 16f6edcf09c932ad8e566531f4d534535ab0d14471d9d740f3df71ce053d7ed6
   deepmerge@4.3.1: 3a78b283db9691f1d71631db26faf16bad45184cf2146bd7760f87d7754fe9d1
   mdast-util-gfm-autolink-literal@2.0.1: a119b196bac546b8f07e1a9600ced6f526b0676e2b959914868e393ecffbaff8
   overtype@2.9.0: 2d8be2e4fa4e51f5fe3140e2a7fc98052097fb35326ff0618dfe2dfadca91b78
@@ -579,7 +580,7 @@ importers:
         version: 8.0.2
       daisyui:
         specifier: ^5.7.22
-        version: 5.7.22
+        version: 5.7.22(patch_hash=16f6edcf09c932ad8e566531f4d534535ab0d14471d9d740f3df71ce053d7ed6)
       dotenv-cli:
         specifier: ^7.4.4
         version: 7.4.4
@@ -13739,7 +13740,7 @@ snapshots:
       d3: 7.9.0
       lodash-es: 4.18.1
 
-  daisyui@5.7.22: {}
+  daisyui@5.7.22(patch_hash=16f6edcf09c932ad8e566531f4d534535ab0d14471d9d740f3df71ce053d7ed6): {}
 
   data-uri-to-buffer@4.0.1: {}
 
