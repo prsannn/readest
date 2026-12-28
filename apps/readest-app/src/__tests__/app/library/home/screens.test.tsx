@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CardScreen, { monthDays } from '@/app/library/components/home/CardScreen';
 import HomeBar from '@/app/library/components/home/HomeBar';
 import LibraryHeading from '@/app/library/components/home/LibraryHeading';
@@ -48,8 +48,12 @@ describe('TodayScreen', () => {
     onShowDetails: vi.fn(),
     onOpenPocket: vi.fn(),
     onOpenCard: vi.fn(),
+    onTakeOff: vi.fn(),
   };
-  const show = (note: React.ComponentProps<typeof TodayScreen>['note'] = null) =>
+  const show = (
+    note: React.ComponentProps<typeof TodayScreen>['note'] = null,
+    offToday: Record<string, number> = {},
+  ) =>
     render(
       <TodayScreen
         {...top}
@@ -59,6 +63,7 @@ describe('TodayScreen', () => {
         goals={DEFAULT_GOALS}
         streaks={streaks}
         note={note}
+        offToday={offToday}
       />,
     );
 
@@ -71,6 +76,24 @@ describe('TodayScreen', () => {
     expect(screen.getByText('33% read')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(handlers.onOpenBook).toHaveBeenCalledWith(reading);
+  });
+
+  it('takes a book off the list, or shows its details, from its menu', async () => {
+    show();
+    const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Book options' }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Book Details/ }));
+    expect(handlers.onShowDetails).toHaveBeenCalledWith(reading);
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Remove from Today/ }));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    await waitFor(() => expect(handlers.onTakeOff).toHaveBeenCalledWith(reading));
+  });
+
+  it('leaves out a book taken off', () => {
+    show(null, { r: 30 });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Title u');
   });
 
   it('opens a shelf from its pocket', () => {

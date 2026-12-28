@@ -1,18 +1,24 @@
 import clsx from 'clsx';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PiDotsThree } from 'react-icons/pi';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
+import Menu from '@/components/Menu';
+import MenuItem from '@/components/MenuItem';
 import { useEnv } from '@/context/EnvContext';
 import { useMedianPageDurationSecs } from '@/hooks/useMedianPageDurationSecs';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { Book } from '@/types/book';
 import { formatAuthors } from '@/utils/book';
+import { canMove } from '@/utils/menuMotion';
+import { getDirFromUILanguage } from '@/utils/rtl';
 import {
   formatTimeLeft,
   getDisplayedTimeRemaining,
   getProgressPercentage,
 } from '../../utils/libraryUtils';
 import { isStarted } from '../../utils/shelves';
+import PopupMenu from '../PopupMenu';
 import BoundBook from './BoundBook';
 import CoverGlow from './CoverGlow';
 
@@ -28,8 +34,8 @@ const BookLine: React.FC<{
   book: Book;
   index: number;
   isFront: boolean;
-  onDetails: () => void;
-}> = ({ book, index, isFront, onDetails }) => {
+  onMenu: (button: HTMLElement) => void;
+}> = ({ book, index, isFront, onMenu }) => {
   const _ = useTranslation();
   const pace = useMedianPageDurationSecs(book.hash) ?? undefined;
   const isReading = isStarted(book);
@@ -53,8 +59,9 @@ const BookLine: React.FC<{
         <button
           type='button'
           className='press touch-target -me-1 mt-1 shrink-0 rounded-full p-1'
-          aria-label={_('Show Book Details')}
-          onClick={onDetails}
+          aria-label={_('Book options')}
+          aria-haspopup='menu'
+          onClick={(event) => onMenu(event.currentTarget)}
         >
           <PiDotsThree className='size-6' aria-hidden='true' />
         </button>
@@ -81,15 +88,20 @@ interface BookCarouselProps {
   books: Book[];
   onOpen: (book: Book) => void;
   onDetails: (book: Book) => void;
+  onTakeOff: (book: Book) => void;
 }
 
 /** The books being read, side by side; the one in front can be read on. */
-const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails }) => {
+const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails, onTakeOff }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
   const scroller = useRef<HTMLDivElement>(null);
   const passed = useRef(0);
   const [index, setIndex] = useState(0);
+  const [menu, setMenu] = useState<{ book: Book; button: HTMLElement } | null>(null);
+  const glow = useRef<HTMLDivElement>(null);
+  const lines = useRef<HTMLDivElement>(null);
+  const gapAt = useRef<number | null>(null);
   const front = Math.min(index, books.length - 1);
 
   // Negative in a right-to-left UI.
@@ -121,9 +133,42 @@ const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails })
     };
   }, [appService]);
 
+  const takeOff = async (book: Book) => {
+    const at = books.indexOf(book);
+    const cover = scroller.current?.children[at]?.firstElementChild as HTMLElement | null;
+    if (cover && canMove(cover)) {
+      const leaving = { duration: 200, easing: 'ease-in', fill: 'forwards' } as const;
+      for (const el of [glow.current, lines.current]) el?.animate({ opacity: 0 }, leaving);
+      await cover.animate({ opacity: 0, scale: 0.8 }, leaving).finished.catch(() => {});
+      gapAt.current = at;
+    }
+    onTakeOff(book);
+  };
+
+  // The others close the gap: from the end side, or from the start after the last book.
+  useLayoutEffect(() => {
+    const at = gapAt.current;
+    const el = scroller.current;
+    if (at === null || !el) return;
+    gapAt.current = null;
+    for (const faded of [glow.current, lines.current]) {
+      for (const animation of faded?.getAnimations() ?? []) animation.cancel();
+      faded?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    }
+    const wasLast = at >= books.length;
+    const from = (wasLast ? -PITCH : PITCH) * (getDirFromUILanguage() === 'rtl' ? -1 : 1);
+    for (const slide of [...el.children].slice(wasLast ? 0 : at)) {
+      slide.animate([{ translate: `${from}px` }, { translate: '0px' }], {
+        duration: 420,
+        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+      });
+    }
+  }, [books]);
+
   return (
     <section className='relative'>
       <div
+        ref={glow}
         aria-hidden='true'
         className='eink:hidden pointer-events-none absolute inset-x-0 -top-60 h-160 overflow-hidden'
       >
@@ -170,14 +215,14 @@ const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails })
         ))}
       </div>
       <div className='relative -mt-10 px-5 pt-5'>
-        <div className='grid'>
+        <div ref={lines} className='grid'>
           {books.map((book, i) => (
             <BookLine
               key={book.hash}
               book={book}
               index={i}
               isFront={i === front}
-              onDetails={() => onDetails(book)}
+              onMenu={(button) => setMenu({ book, button })}
             />
           ))}
         </div>
@@ -189,6 +234,35 @@ const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails })
           {books[front] && isStarted(books[front]) ? _('Continue') : _('Start reading')}
         </button>
       </div>
+      {menu &&
+        // Above the page, whose moving parts would hold it in.
+        createPortal(
+          <PopupMenu anchor={menu.button} onClose={() => setMenu(null)}>
+            <Menu
+              className='dropdown-content no-triangle bg-base-100 rounded-box relative! z-[1] mt-0! min-w-56 p-2 shadow-sm'
+              onCancel={() => setMenu(null)}
+            >
+              <MenuItem
+                noIcon
+                label={_('Book Details')}
+                onClick={() => {
+                  setMenu(null);
+                  onDetails(menu.book);
+                }}
+              />
+              <MenuItem
+                noIcon
+                label={_('Remove from Today')}
+                description={_('Stays in your library')}
+                onClick={() => {
+                  setMenu(null);
+                  void takeOff(menu.book);
+                }}
+              />
+            </Menu>
+          </PopupMenu>,
+          document.body,
+        )}
     </section>
   );
 };

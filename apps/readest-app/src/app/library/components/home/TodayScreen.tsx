@@ -5,7 +5,13 @@ import type { DailyNote } from '@/services/notes/dailyNote';
 import { toDateKey } from '@/services/statistics/readingStats';
 import type { Book } from '@/types/book';
 import { getLocale } from '@/utils/misc';
-import { booksToContinue, headlineFor, listPockets, type Pocket } from '../../utils/shelves';
+import {
+  booksToContinue,
+  headlineFor,
+  listPockets,
+  type OffToday,
+  type Pocket,
+} from '../../utils/shelves';
 import BookCarousel from './BookCarousel';
 import ReaderCard from './ReaderCard';
 import ShelfPockets from './ShelfPockets';
@@ -17,8 +23,10 @@ interface TodayScreenProps extends TopBarProps {
   goals: ReadingGoals;
   streaks: GoalStreaks;
   note: DailyNote | null;
+  offToday?: OffToday;
   onOpenBook: (book: Book, cfi?: string) => void;
   onShowDetails: (book: Book) => void;
+  onTakeOff: (book: Book) => void;
   onOpenPocket: (pocket: Pocket) => void;
   onOpenCard: () => void;
 }
@@ -30,8 +38,10 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
   goals,
   streaks,
   note,
+  offToday,
   onOpenBook,
   onShowDetails,
+  onTakeOff,
   onOpenPocket,
   onOpenCard,
   ...topBar
@@ -39,7 +49,7 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
   const _ = useTranslation();
   const now = new Date();
   const today = toDateKey(now);
-  const toContinue = useMemo(() => booksToContinue(books), [books]);
+  const toContinue = useMemo(() => booksToContinue(books, offToday), [books, offToday]);
   const pockets = useMemo(() => listPockets(books), [books]);
   const goal = goalOn(goals, today);
   const secondsToday = daily.get(today) ?? 0;
@@ -65,6 +75,7 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
             books={toContinue}
             onOpen={(book) => onOpenBook(book)}
             onDetails={onShowDetails}
+            onTakeOff={onTakeOff}
           />
         )}
         <section className='px-5 pt-8'>

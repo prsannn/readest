@@ -719,6 +719,8 @@ export interface SystemSettings {
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
   readingGoals?: ReadingGoals;
+  /** See `OffToday` in the library's shelves: book hash to page. */
+  offToday?: Record<string, number>;
   readingReminder?: ReadingReminder;
   savedLooks?: SavedLook[];
   notesDocs?: NotesDocSettings;

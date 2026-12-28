@@ -39,8 +39,8 @@ const HomeBar: React.FC<HomeBarProps> = ({ tab, onChange }) => {
       aria-label={_('Library screens')}
       className={clsx(
         'bg-base-200 eink:bg-base-100 eink:border-t eink:border-base-content relative z-30 shrink-0',
-        // Pages fade out above it.
-        'not-eink:before:absolute not-eink:before:inset-x-0 not-eink:before:bottom-full not-eink:before:h-8',
+        // Pages fade out above it, over less than the space under a button.
+        'not-eink:before:absolute not-eink:before:inset-x-0 not-eink:before:bottom-full not-eink:before:h-3',
         'not-eink:before:pointer-events-none not-eink:before:bg-linear-to-t',
         'not-eink:before:from-base-200 not-eink:before:to-transparent',
       )}

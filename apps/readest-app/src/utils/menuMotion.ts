@@ -3,7 +3,7 @@
 const SPRING =
   'linear(0, 0.04082, 0.1399, 0.2689, 0.4073, 0.5411, 0.6619, 0.7651, 0.8492, 0.9147, 0.9631, 0.9971, 1.019, 1.032, 1.037, 1.038, 1.036, 1.032, 1.026, 1.021, 1.016, 1.012, 1.008, 1.005, 1.003, 1.001, 1)';
 
-const canMove = (el: HTMLElement) =>
+export const canMove = (el: HTMLElement) =>
   typeof el.animate === 'function' &&
   document.documentElement.getAttribute('data-eink') !== 'true' &&
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

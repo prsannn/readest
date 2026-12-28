@@ -3,6 +3,7 @@ import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import NotesView from '@/components/notes/NotesView';
 import { setVocabularyDialogVisible } from '@/components/vocabulary/VocabularyDialog';
 import { useEnv } from '@/context/EnvContext';
+import { saveSysSettings } from '@/helpers/settings';
 import { useDailyNote } from '@/hooks/useDailyNote';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useReadingRecord } from '@/hooks/useReadingRecord';
@@ -15,7 +16,7 @@ import { useLibraryTabStore, type LibraryTab } from '@/store/libraryTabStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { Book } from '@/types/book';
 import { whenBookLanded } from '@/utils/bookFlight';
-import type { Pocket } from '../../utils/shelves';
+import { takeOffToday, type Pocket } from '../../utils/shelves';
 import CardScreen from './CardScreen';
 import HomeBar from './HomeBar';
 import Moments from './Moments';
@@ -134,8 +135,9 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
   ...topBar
 }) => {
   const _ = useTranslation();
-  const { appService } = useEnv();
+  const { appService, envConfig } = useEnv();
   const goals = useSettingsStore((s) => s.settings.readingGoals) ?? DEFAULT_GOALS;
+  const offToday = useSettingsStore((s) => s.settings.offToday);
   const { record, isFresh } = useReadingRecord();
   const { note, highlights } = useDailyNote(libraryLoaded);
   const [moments, setMoments] = useState<Moment[]>([]);
@@ -209,8 +211,12 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
               goals={goals}
               streaks={streaks}
               note={note}
+              offToday={offToday}
               onOpenBook={onOpenBook}
               onShowDetails={onShowDetails}
+              onTakeOff={(book) =>
+                void saveSysSettings(envConfig, 'offToday', takeOffToday(offToday ?? {}, book))
+              }
               onOpenPocket={onOpenPocket}
               onOpenCard={() => changeTab('card')}
             />

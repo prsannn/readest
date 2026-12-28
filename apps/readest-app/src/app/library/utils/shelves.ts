@@ -41,18 +41,32 @@ const kept = (books: Book[]) => books.filter((book) => !book.deletedAt);
 export const filtersFor = (books: Book[]): ShelfFilter[] =>
   FILTERS.filter((filter) => kept(books).some((book) => isOnShelf(filter, book)));
 
-/** The books being read, last read first; without any, the newest unread ones. */
-export const booksToContinue = (books: Book[]): Book[] => {
+/** Books taken off Today, by hash, each with the page it stood on then. */
+export type OffToday = Record<string, number>;
+
+export const takeOffToday = (off: OffToday, book: Book): OffToday => ({
+  ...off,
+  [book.hash]: book.progress?.[0] ?? 0,
+});
+
+/**
+ * The books being read, last read first; without any, the newest unread ones.
+ * One taken off is left out until it is read on.
+ */
+export const booksToContinue = (books: Book[], off: OffToday = {}): Book[] => {
+  const isOff = ({ hash, progress }: Book) => off[hash] === (progress?.[0] ?? 0);
   const [last] = kept(books)
     .filter(isStarted)
     .sort((a, b) => b.updatedAt - a.updatedAt);
   // The book opened last leads, also when it was closed on its first page.
-  const reading = kept(books).filter((book) => book === last || shelfOf(book) === 'reading');
+  const reading = kept(books).filter(
+    (book) => (book === last || shelfOf(book) === 'reading') && !isOff(book),
+  );
   if (reading.length) {
     return reading.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_TO_CONTINUE);
   }
   return kept(books)
-    .filter((book) => shelfOf(book) === 'unread')
+    .filter((book) => shelfOf(book) === 'unread' && !isOff(book))
     .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
     .slice(0, MAX_TO_CONTINUE);
 };

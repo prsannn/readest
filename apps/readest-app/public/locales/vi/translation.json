@@ -3336,5 +3336,8 @@
   "Bookworm": "__STRING_NOT_TRANSLATED__",
   "Scholar": "__STRING_NOT_TRANSLATED__",
   "Archivist": "__STRING_NOT_TRANSLATED__",
-  "Librarian": "__STRING_NOT_TRANSLATED__"
+  "Librarian": "__STRING_NOT_TRANSLATED__",
+  "Book options": "__STRING_NOT_TRANSLATED__",
+  "Remove from Today": "__STRING_NOT_TRANSLATED__",
+  "Stays in your library": "__STRING_NOT_TRANSLATED__"
 }

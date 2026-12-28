@@ -66,6 +66,30 @@ describe('booksToContinue', () => {
   });
 });
 
+describe('booksToContinue, with books taken off Today', () => {
+  const reading = book({ progress: [30, 90], updatedAt: 1 });
+  const other = book({ progress: [12, 90], updatedAt: 5 });
+
+  it('leaves a book out until it is read on', () => {
+    const off = { [other.hash]: 12 };
+    expect(booksToContinue([reading, other], off)).toEqual([reading]);
+    const readOn = { ...other, progress: [13, 90] as [number, number] };
+    expect(booksToContinue([reading, readOn], off)).toEqual([readOn, reading]);
+  });
+
+  it('does not put an older opened book in the place of the last one', () => {
+    const last = book({ progress: [1, 90], updatedAt: 9 });
+    const before = book({ progress: [1, 90], updatedAt: 8 });
+    expect(booksToContinue([reading, last, before], { [last.hash]: 1 })).toEqual([reading]);
+  });
+
+  it('leaves out an unread book that was never opened', () => {
+    const first = book({ createdAt: 1 });
+    const second = book({ createdAt: 5 });
+    expect(booksToContinue([first, second], { [second.hash]: 0 })).toEqual([first]);
+  });
+});
+
 describe('listPockets', () => {
   it('has a pocket for each shelf with books, and for each group', () => {
     const books = [

@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import ImportMenuPopup, { getMenuPosition } from '@/app/library/components/ImportMenuPopup';
+import ImportMenuPopup from '@/app/library/components/ImportMenuPopup';
+import { getMenuPosition } from '@/app/library/components/PopupMenu';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
