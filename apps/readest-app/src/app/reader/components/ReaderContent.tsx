@@ -25,6 +25,7 @@ import { splitLibraryOpenIds } from '@/utils/audiobook';
 import { uniqueId } from '@/utils/misc';
 import { eventDispatcher } from '@/utils/event';
 import { transitionAway } from '@/utils/viewTransition';
+import { closeBookFlight } from '@/utils/bookFlight';
 import {
   closeReaderWindowOrGoToLibrary,
   ensureMainLibraryWindow,
@@ -339,10 +340,18 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   // Closing tears the book down before the library mounts, which flashed a
   // blank reader and an empty shelf. Capture the open book first so the
   // library slides in over it once its shelves are drawn.
-  const leaveToLibrary = (leave: () => Promise<void>) =>
-    appService?.supportsViewTransitionsAPI
+  const leaveToLibrary = async (leave: () => Promise<void>) => {
+    const [only, ...others] = bookKeys;
+    const hash = only && !others.length ? getBookData(only)?.book?.hash : undefined;
+    if (hash && closeBookFlight(hash)) {
+      // The book is closing before its teardown takes the main thread.
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return leave();
+    }
+    return appService?.supportsViewTransitionsAPI
       ? transitionAway(leave, libraryArrived, 'back')
       : leave();
+  };
 
   const saveSettingsAndGoToLibrary = () => {
     saveSettings(envConfig, settings);

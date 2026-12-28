@@ -6,6 +6,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { DEFAULT_SYSTEM_SETTINGS as partialSettings } from '@/services/constants';
 import type { SystemSettings } from '@/types/settings';
 import { eventDispatcher } from '@/utils/event';
+import { settleMotion } from '@/__tests__/helpers/motion';
 const DEFAULT_SYSTEM_SETTINGS = partialSettings as SystemSettings;
 const saveDraft = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
@@ -582,6 +583,7 @@ describe('bookshelf editor responsive layout', () => {
         await eventDispatcher.dispatch('show-bookshelves');
       });
       expect(getByRole('button', { name: 'Add bookshelf' }).title).toBe('Add bookshelf');
+      settleMotion();
       const preview = getByRole('region', { name: 'Bookshelf preview' });
       const top = preview.getBoundingClientRect().top;
       await userEvent.click(getByLabelText('Hide covers'));

@@ -7,6 +7,7 @@ import HeaderBar from '@/app/reader/components/HeaderBar';
 import SectionInfo from '@/app/reader/components/SectionInfo';
 import { page } from 'vitest/browser';
 import '@/styles/globals.css';
+import { settleMotion } from '@/__tests__/helpers/motion';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
@@ -186,6 +187,7 @@ it.each([
   await page.viewport(width, 900);
   const { container } = renderHeader();
   fireEvent.click(screen.getByRole('button', { name: 'View Options' }));
+  settleMotion();
   const menu = container.querySelector('.view-menu') as HTMLElement;
   const toggle = screen.getByRole('button', { name: 'View Options' });
   const endGap = width - menu.getBoundingClientRect().right;
@@ -208,6 +210,7 @@ it('keeps the desktop menu aligned with its toggle', async () => {
   const { container } = renderHeader();
   const toggle = screen.getByRole('button', { name: 'View Options' });
   fireEvent.click(toggle);
+  settleMotion();
   const menu = container.querySelector('.view-menu') as HTMLElement;
   expect(menu.getBoundingClientRect().right).toBe(toggle.getBoundingClientRect().right);
 });

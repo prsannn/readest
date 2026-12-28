@@ -11,6 +11,7 @@ import React, {
 import { useDropdownContext } from '@/context/DropdownContext';
 import { Overlay } from './Overlay';
 import MenuItem from './MenuItem';
+import { growMenu, shrinkMenu } from '@/utils/menuMotion';
 
 interface DropdownProps {
   label: string;
@@ -110,11 +111,28 @@ const Dropdown: React.FC<DropdownProps> = ({
       }
     };
     clamp();
-    window.addEventListener('resize', clamp);
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(clamp) : null;
+    let place = content.getBoundingClientRect();
+    // Measured first: a menu still growing is narrower than it ends up.
+    const growing = growMenu(content, detailsRef.current?.previousElementSibling ?? null);
+    let isGrowing = !!growing;
+    const clampWhenGrown = () => {
+      if (isGrowing) return;
+      clamp();
+      place = content.getBoundingClientRect();
+    };
+    growing?.finished
+      .then(() => {
+        isGrowing = false;
+        clampWhenGrown();
+      })
+      .catch(() => {});
+    window.addEventListener('resize', clampWhenGrown);
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(clampWhenGrown) : null;
     observer?.observe(content);
     return () => {
-      window.removeEventListener('resize', clamp);
+      shrinkMenu(content, place);
+      window.removeEventListener('resize', clampWhenGrown);
       observer?.disconnect();
       content.style.transform = '';
     };

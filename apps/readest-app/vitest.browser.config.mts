@@ -69,6 +69,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.browser.test.ts', 'src/**/*.browser.test.tsx'],
+    setupFiles: ['./src/__tests__/helpers/settleAfterEach.ts'],
     onConsoleLog(log, type) {
       if (type === 'stdout') return false;
       // Chromium reports the benign "ResizeObserver loop ..." notice as an

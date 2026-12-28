@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { Overlay } from '@/components/Overlay';
+import { growMenu, shrinkMenu } from '@/utils/menuMotion';
 import ImportMenu, { ImportMenuProps } from './ImportMenu';
 
 const VIEWPORT_PADDING = 8;
@@ -63,6 +64,15 @@ const ImportMenuPopup: React.FC<ImportMenuPopupProps> = ({ anchor, onClose, ...m
       ),
     );
   }, [anchor, insets]);
+
+  const isPlaced = !!position;
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || !isPlaced) return;
+    const place = menu.getBoundingClientRect();
+    growMenu(menu, anchor);
+    return () => shrinkMenu(menu, place);
+  }, [anchor, isPlaced]);
 
   return (
     <>

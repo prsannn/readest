@@ -31,7 +31,12 @@ const streaks = goalStreaks(daily, DEFAULT_GOALS);
 const noop = () => {};
 const top = { onSearch: noop, onImport: noop, onPullLibrary: noop };
 
-beforeEach(() => vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 1)));
+beforeEach(() =>
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+    run();
+    return 1;
+  }),
+);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -161,6 +166,7 @@ describe('CardScreen', () => {
 
 describe('Moments', () => {
   it('goes from one thing earned to the next, then ends', () => {
+    vi.useFakeTimers();
     const onDone = vi.fn();
     render(
       <Moments
@@ -178,6 +184,9 @@ describe('Moments', () => {
     expect(screen.getByText('2 to go for a run of 7')).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    // It fades first.
+    vi.advanceTimersByTime(300);
     expect(onDone).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

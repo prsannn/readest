@@ -8,6 +8,7 @@ import { hasFileSyncMirror, useMakeBookAvailable } from '@/hooks/useMakeBookAvai
 import { eventDispatcher } from '@/utils/event';
 import { navigateToReader, showReaderWindow } from '@/utils/nav';
 import { isAbsEbook, isAudiobook } from '@/utils/audiobook';
+import { openBookFlight } from '@/utils/bookFlight';
 
 interface UseOpenBookOptions {
   setLoading: Dispatch<SetStateAction<boolean>>;
@@ -82,9 +83,11 @@ export const useOpenBook = ({ setLoading, handleBookDownload }: UseOpenBookOptio
       if (appService?.hasWindow && settings.openBookInNewWindow) {
         showReaderWindow(appService, [book.hash], queryParams);
       } else {
-        setTimeout(() => {
-          navigateToReader(router, [book.hash], queryParams);
-        }, 0);
+        const isFlying = openBookFlight(book);
+        const open = () => navigateToReader(router, [book.hash], queryParams);
+        // The cover is on its way before the reader's mount takes the main thread.
+        if (isFlying) requestAnimationFrame(() => requestAnimationFrame(open));
+        else setTimeout(open, 0);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -13,6 +13,7 @@ import type { BookDoc } from '@/libs/document';
 import type { SyncDetails } from '@/app/reader/hooks/useKOSync';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookDataStore } from '@/store/bookDataStore';
+import { settleMotion } from '@/__tests__/helpers/motion';
 
 vi.mock('@/services/bookMetadataEdit', () => ({ saveKOSyncFilename: vi.fn(async () => {}) }));
 vi.mock('@/hooks/useTranslation', () => ({
@@ -105,6 +106,7 @@ describe('KOSync conflict prompt over Sync Info', () => {
     // The pull under the new name comes back with a conflicting position.
     rerender(<Reader conflict={details} />);
 
+    settleMotion();
     const remote = screen.getByRole('button', { name: /QA-Kindle/ });
     const local = screen.getByRole('button', { name: /This device/ });
     expect(dialogAt(remote)).toBe('Sync Conflict');

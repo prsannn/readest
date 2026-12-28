@@ -9,7 +9,11 @@ const BoundBook: React.FC<{ book: Book; className?: string; style?: React.CSSPro
   className,
   style,
 }) => (
-  <div className={clsx('bound-book relative aspect-2/3', className)} style={style}>
+  <div
+    data-cover={book.hash}
+    className={clsx('bound-book relative aspect-2/3', className)}
+    style={style}
+  >
     <BookCover book={book} coverFit='crop' />
   </div>
 );

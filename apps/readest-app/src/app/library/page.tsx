@@ -78,7 +78,6 @@ import { useOpenShareLink } from '@/hooks/useOpenShareLink';
 import { useOpenDeviceLink } from '@/hooks/useOpenDeviceLink';
 import { useClipUrlIngress } from '@/hooks/useClipUrlIngress';
 import { useWebBrowserDownloads } from '@/hooks/useWebBrowserDownloads';
-import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import {
   SelectedFile,
   resolveTauriFileName,
@@ -531,14 +530,18 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
   // The library's screens. A search or an opened group is always on the shelf,
   // and without books the shelf says how to get some.
-  const { tab, filter, setTab, setFilter } = useLibraryTabStore();
+  // Not the open screen itself: it changes without the page rendering again.
+  const { filter, setTab, setFilter } = useLibraryTabStore(
+    useShallow((s) => ({ filter: s.filter, setTab: s.setTab, setFilter: s.setFilter })),
+  );
   const hasBooks = libraryBooks.some((book) => !book.deletedAt);
   const isNarrowed = !!(
     searchParams?.get('q') ||
     searchParams?.get('group') ||
     librarySearchTarget === 'text'
   );
-  const screen: LibraryTab = isNarrowed || !hasBooks ? 'library' : tab;
+  // Until the books are read, nothing says there are none.
+  const isShelfOnly = isNarrowed || (libraryLoaded && !hasBooks);
   const shelfFilter = filtersFor(libraryBooks).includes(filter) ? filter : 'all';
   const isShown = React.useMemo(
     () =>
@@ -579,10 +582,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     );
   };
 
-  useKeyDownActions({
-    onCancel: () => (currentGroupPath ? triggerBackUpOneGroupLevel() : openTab('today')),
-    enabled: !!appService?.isAndroidApp && hasBooks && screen !== 'today',
-  });
+  const goBack = () => (currentGroupPath ? triggerBackUpOneGroupLevel() : openTab('today'));
 
   useEffect(() => {
     const doCheckAppUpdates = async () => {
@@ -2153,11 +2153,22 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           <Spinner loading />
         </div>
       )}
-      <div className='flex min-h-0 grow'>
+      <div className='library-body flex min-h-0 grow'>
         <div className='flex min-h-0 min-w-0 grow flex-col'>
-          {/* Hidden, not removed, beside the other screens: it keeps its place and
-             goes on taking imports and deletions. */}
-          <div className={clsx('min-h-0 grow flex-col', screen === 'library' ? 'flex' : 'hidden')}>
+          <LibraryScreens
+            isShelfOnly={isShelfOnly}
+            onTab={openTab}
+            onBack={goBack}
+            hideBar={isSelectMode}
+            books={libraryBooks}
+            libraryLoaded={libraryLoaded}
+            onOpenBook={(book, cfi) => void openNoteBook(book, cfi)}
+            onShowDetails={handleShowDetailsBook}
+            onOpenPocket={openPocket}
+            onSearch={openSearch}
+            onImport={setImportMenuAnchor}
+            onPullLibrary={pullLibrary}
+          >
             <div
               className={clsx(
                 'top-0 z-40 w-full',
@@ -2307,20 +2318,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                 </div>
               </div>
             )}
-          </div>
-          <LibraryScreens
-            tab={screen}
-            onTab={openTab}
-            hideBar={isSelectMode}
-            books={libraryBooks}
-            libraryLoaded={libraryLoaded}
-            onOpenBook={(book, cfi) => void openNoteBook(book, cfi)}
-            onShowDetails={handleShowDetailsBook}
-            onOpenPocket={openPocket}
-            onSearch={openSearch}
-            onImport={setImportMenuAnchor}
-            onPullLibrary={pullLibrary}
-          />
+          </LibraryScreens>
         </div>
         {isDetailsPinned && (
           <BookDetailSidebar

@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { whenBookLanded } from '@/utils/bookFlight';
 import { useSearchParams } from 'next/navigation';
 import {
   convertBlobUrlToDataUrl,
@@ -1302,6 +1303,7 @@ const FoliateViewer: React.FC<{
         setPreviewMode(bookKey, true);
       }
       setViewInited(bookKey, true);
+      requestAnimationFrame(() => requestAnimationFrame(whenBookLanded.drawn));
       if (overrideLocation && searchParams?.get('highlight') === 'search') {
         librarySearchHighlightTimerRef.current = await showTransientHighlight(
           view,

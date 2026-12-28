@@ -120,7 +120,7 @@ const RecentSlide: React.FC<RecentSlideProps> = ({
         role='button'
         tabIndex={0}
         aria-label={book.title}
-        style={{ transition: 'transform 0.2s' }}
+        style={{ transition: 'scale 420ms var(--ease-spring)' }}
         onKeyDown={handleKeyDown}
         onFocus={(e) => {
           if (!isSelectMode) focusBook(e, book);

@@ -35,6 +35,7 @@ import Menu from '@/components/Menu';
 import MenuItem from '@/components/MenuItem';
 import { DropdownProvider } from '@/context/DropdownContext';
 import { useThemeStore } from '@/store/themeStore';
+import { settleMotion } from '@/__tests__/helpers/motion';
 
 const PHONE_WIDTH = 360;
 const VIEWPORT_PADDING = 16;
@@ -82,6 +83,7 @@ const renderMenu = (
 const openMenu = () => document.querySelector<HTMLElement>('.dropdown-content')!;
 
 const expectMenuWithinViewport = async () => {
+  settleMotion();
   await waitFor(() => {
     const rect = openMenu().getBoundingClientRect();
     expect(rect.left).toBeGreaterThanOrEqual(VIEWPORT_PADDING);
@@ -209,6 +211,7 @@ describe('Dropdown menu viewport layout', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Test Menu' }));
+    settleMotion();
     const menu = openMenu();
     const collapsedWidth = menu.getBoundingClientRect().width;
 

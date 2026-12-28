@@ -140,6 +140,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={process.env['NEXT_PUBLIC_APP_PLATFORM'] === 'tauri' ? 'edge-to-edge' : ''}
     >
       <head>
+        {/* In use on the first screen: without these its titles change face after it shows. */}
+        {['Newsreader-latin', 'GeistMono-latin'].map((font) => (
+          <link
+            key={font}
+            rel='preload'
+            as='font'
+            type='font/woff2'
+            href={`/fonts/${font}.woff2`}
+            crossOrigin='anonymous'
+          />
+        ))}
         {shouldInjectRuntimeConfig ? (
           <>
             <meta name='theme-color' content='#ffffff' />

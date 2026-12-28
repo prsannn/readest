@@ -240,7 +240,7 @@
   src: url('/fonts/Newsreader-latin-ext.woff2') format('woff2');
   font-weight: 200 800;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
   unicode-range:
     U+100-130, U+134-148, U+14A-151, U+154-17E, U+18F, U+192, U+1A0-1A1, U+1AF-1B0,
     U+1C4-1CC, U+1E6-1E7, U+1EA-1EB, U+1FC-21B, U+230-233, U+237, U+259, U+1E80-1E85, U+1E9E,
@@ -252,7 +252,7 @@
   src: url('/fonts/Newsreader-latin.woff2') format('woff2');
   font-weight: 200 800;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
   unicode-range:
     U+20-7E, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+2013-2014,
     U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212;
@@ -263,7 +263,7 @@
   src: url('/fonts/GeistMono-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 /* Hide the native number-input spinner arrows. WebKit on macOS draws
@@ -1931,6 +1931,18 @@
   --card-ink: #4034a8;
 }
 
+/* Opaque: closed screens stay in place under the open one. */
+.library-screen {
+  z-index: 0;
+  background: var(--color-base-200);
+}
+.library-screen:not([data-closed]) {
+  z-index: 1;
+}
+html[data-eink='true'] .library-screen {
+  background: var(--color-base-100);
+}
+
 /* A cover as a bound book: a hinge along the spine, squarer corners there. */
 .bound-book {
   border-start-start-radius: 2px;
@@ -1969,12 +1981,29 @@ html:not([data-eink='true']) .bound-book::after {
 
 /* The pocket's front, with the thumb notch cut out of its top edge. */
 .pocket-front {
+  overflow: hidden;
   mask-image: radial-gradient(circle 19px at 50% -4px, transparent 97%, #000);
   border-radius: 3px 3px 10px 10px;
 }
+/* The books behind the front, blurred once. A backdrop filter would blur them
+   again on every frame of a scroll. */
+.pocket-behind {
+  position: absolute;
+  inset-inline: 0;
+  filter: blur(9px);
+}
+html[data-eink='true'] .pocket-behind {
+  display: none;
+}
 html:not([data-eink='true']) .pocket-front {
-  background: color-mix(in srgb, var(--color-base-content) 16%, transparent);
-  backdrop-filter: blur(9px);
+  background: var(--color-base-200);
+}
+html:not([data-eink='true']) .pocket-front::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-base-content) 14%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-base-content) 26%, transparent);
 }
 html[data-eink='true'] .pocket-front {
@@ -1988,17 +2017,335 @@ html[data-eink='true'] .pocket-front {
   outline-offset: -3px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-eink='true']) .stamp-down {
-    animation: stamp-down 420ms cubic-bezier(0.2, 0, 0, 1) 500ms both;
-  }
-  html:not([data-eink='true']) .stamp-jolt {
-    animation: stamp-jolt 260ms ease-out 700ms;
-  }
-  html:not([data-eink='true']) .info-in {
-    animation: info-in 220ms ease-out;
+/* --- Motion ---------------------------------------------------------------
+   Transform and opacity only, so it runs on the compositor while the main
+   thread mounts what comes next. */
+:root {
+  /* A spring that passes its mark by a hair, for what a finger pushes. */
+  --ease-spring: linear(
+    0,
+    0.04082,
+    0.1399,
+    0.2689,
+    0.4073,
+    0.5411,
+    0.6619,
+    0.7651,
+    0.8492,
+    0.9147,
+    0.9631,
+    0.9971,
+    1.019,
+    1.032,
+    1.037,
+    1.038,
+    1.036,
+    1.032,
+    1.026,
+    1.021,
+    1.016,
+    1.012,
+    1.008,
+    1.005,
+    1.003,
+    1.001,
+    1
+  );
+  /* Fast at once, then a long soft stop, for what crosses the screen. */
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  /* No grey flash on a tap: `press` answers it. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+@utility press {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-eink='true']) & {
+      transition: scale 420ms var(--ease-spring);
+      &:active {
+        scale: 0.965;
+        transition: scale 110ms ease-out;
+      }
+    }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-eink='true']) {
+    .stamp-down {
+      animation: stamp-down 420ms cubic-bezier(0.2, 0, 0, 1) 500ms both;
+    }
+    .stamp-jolt {
+      animation: stamp-jolt 260ms ease-out 700ms;
+    }
+    .info-in {
+      animation: info-in 320ms var(--ease-glide);
+    }
+    .library-screen[data-moved]:not([data-closed]) {
+      animation: screen-in 240ms var(--ease-glide);
+    }
+    .icon-pop {
+      animation: icon-pop 460ms var(--ease-spring);
+    }
+    .month-in {
+      animation: month-in 380ms var(--ease-glide);
+    }
+    .veil {
+      transition: opacity 260ms ease-out;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+    .toast .alert {
+      animation: toast-in 460ms var(--ease-spring);
+    }
+  }
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes icon-pop {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes month-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 28px));
+  }
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-18px) scale(0.94);
+  }
+}
+
+/* A cover opening into its book: see bookFlight.ts. */
+.book-flight {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  contain: strict;
+}
+.book-flight-shelf {
+  position: absolute;
+  inset: 0;
+}
+.book-flight-book {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.book-flight-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.book-flight-title {
+  position: absolute;
+  left: 0;
+  transform-origin: 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 40px 60px;
+  text-align: center;
+}
+.book-flight-title .text-display {
+  font-size: 2rem;
+}
+.book-flight-title .text-label {
+  opacity: 0.65;
+}
+.book-flight-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.12) 60%);
+}
+.book-flight-cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.book-flight-cover > * {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100%;
+  box-shadow: none !important;
+}
+
+/* The books of Today follow the finger: scale, colours and titles are tied to
+   the scroll position itself, not to a script that reads it. `--i` is the book's
+   number and `--pitch` the distance from one to the next. */
+.book-stage {
+  timeline-scope: --books;
+}
+.book-scroller {
+  scroll-timeline: --books inline;
+}
+@supports (timeline-scope: --books) {
+  html:not([data-eink='true']) {
+    .book-slide,
+    .book-glow,
+    .book-line {
+      /* In full: the minifier drops an `animation` without a name. */
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --books;
+      animation-range: calc((var(--i) - 1) * var(--pitch)) calc((var(--i) + 1) * var(--pitch));
+    }
+    .book-slide {
+      animation-name: book-slide;
+    }
+    .book-glow {
+      animation-name: book-glow;
+    }
+    .book-line {
+      animation-name: book-line;
+    }
+  }
+}
+@keyframes book-slide {
+  0%,
+  100% {
+    scale: 0.87;
+  }
+  50% {
+    scale: 1;
+  }
+}
+@keyframes book-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: var(--glow, 0.42);
+  }
+}
+@keyframes book-line {
+  0%,
+  26% {
+    opacity: 0;
+    transform: translateX(34px);
+  }
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: translateX(-34px);
+  }
+}
+[dir='rtl'] .book-line {
+  animation-direction: reverse;
+}
+
+/* A large title gives way to a small one in the bar as the page scrolls. */
+@supports (animation-timeline: scroll()) {
+  .bar-back,
+  .bar-title,
+  .bar-label {
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(nearest block);
+  }
+  .bar-back {
+    animation-name: fade-in;
+    animation-range: 4px 36px;
+  }
+  .bar-title {
+    animation-name: bar-title;
+    animation-range: 56px 100px;
+  }
+  .bar-label {
+    animation-name: fade-away;
+    animation-range: 12px 44px;
+  }
+}
+@supports not (animation-timeline: scroll()) {
+  .bar-title {
+    display: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-away {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bar-title {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Phone sheets rise from the bottom edge and take the page behind them back a
+   step; daisyUI fades them in place. */
+@media (width < 640px) and (prefers-reduced-motion: no-preference) {
+  html:not([data-eink='true']) {
+    .modal > .modal-box {
+      scale: 1;
+      opacity: 1;
+      translate: 0 100%;
+      transition: translate 460ms var(--ease-glide);
+      will-change: translate;
+    }
+    .modal:is(.modal-open, [open]) > .modal-box {
+      translate: 0 0;
+      @starting-style {
+        translate: 0 100%;
+      }
+    }
+    .modal {
+      transition:
+        visibility 460ms allow-discrete,
+        opacity 1ms;
+    }
+    .modal .dialog-overlay {
+      opacity: 0;
+      transition: opacity 320ms ease-out;
+    }
+    .modal:is(.modal-open, [open]) .dialog-overlay {
+      opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+    .library-body {
+      transition:
+        scale 460ms var(--ease-glide),
+        border-radius 460ms var(--ease-glide);
+    }
+    /* Set by Dialog.tsx. Not `:has()`: that is checked again on every change
+       anywhere in the page. */
+    .library-body[data-behind] {
+      scale: 0.93;
+      border-radius: 14px;
+      overflow: hidden;
+      background-color: var(--color-base-200);
+      outline: 100vmax solid #000;
+    }
+  }
+}
+
 @keyframes stamp-down {
   from {
     opacity: 0;

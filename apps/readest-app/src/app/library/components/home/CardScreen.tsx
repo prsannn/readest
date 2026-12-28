@@ -47,6 +47,12 @@ const CardScreen: React.FC<CardScreenProps> = ({
   const _ = useTranslation();
   const now = new Date();
   const [back, setBack] = useState(0);
+  // The way the months move: earlier ones come from the start side.
+  const [from, setFrom] = useState<string | undefined>();
+  const turnTo = (next: number) => {
+    setFrom(next > back ? '-28px' : '28px');
+    setBack(next);
+  };
   const month = new Date(now.getFullYear(), now.getMonth() - back, 1);
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
   const inMonth = [...daily].reduce(
@@ -63,12 +69,13 @@ const CardScreen: React.FC<CardScreenProps> = ({
     [_('This month'), formatDuration(Math.floor(inMonth / 60), _)],
     [_('In all'), formatDuration(Math.floor(total / 60), _)],
   ];
-  const turn = 'touch-target -my-1 p-1 disabled:opacity-25';
+  const turn = 'press touch-target -my-1 p-1 disabled:opacity-25';
 
   return (
     <div className='relative min-h-0 grow overflow-y-auto'>
       <TopBar
         {...topBar}
+        title={_('Card')}
         label={_('Rank {{number}} of {{total}}', { number: rank + 1, total: RANKS.length })}
       />
       <div className='mx-auto max-w-3xl px-5 pb-12'>
@@ -90,6 +97,7 @@ const CardScreen: React.FC<CardScreenProps> = ({
         </p>
         <ReaderCard
           isMonth
+          monthFrom={from}
           daily={daily}
           goals={goals}
           streaks={streaks}
@@ -107,7 +115,7 @@ const CardScreen: React.FC<CardScreenProps> = ({
                 type='button'
                 className={turn}
                 aria-label={_('Previous month')}
-                onClick={() => setBack(back + 1)}
+                onClick={() => turnTo(back + 1)}
               >
                 <PiCaretLeft className='size-5 rtl:-scale-x-100' aria-hidden='true' />
               </button>
@@ -116,7 +124,7 @@ const CardScreen: React.FC<CardScreenProps> = ({
                 className={turn}
                 aria-label={_('Next month')}
                 disabled={!back}
-                onClick={() => setBack(back - 1)}
+                onClick={() => turnTo(back - 1)}
               >
                 <PiCaretRight className='size-5 rtl:-scale-x-100' aria-hidden='true' />
               </button>
@@ -181,7 +189,7 @@ const CardScreen: React.FC<CardScreenProps> = ({
                   {book ? (
                     <button
                       type='button'
-                      className='block w-full'
+                      className='press block w-full'
                       aria-label={book.title}
                       disabled={!!book.deletedAt}
                       onClick={() => onShowDetails(book)}
@@ -199,7 +207,7 @@ const CardScreen: React.FC<CardScreenProps> = ({
 
         <button
           type='button'
-          className='text-label border-base-content/35 eink-bordered mt-12 flex h-13 w-full items-center justify-center rounded-full border text-[0.8125rem]'
+          className='press text-label border-base-content/35 eink-bordered mt-12 flex h-13 w-full items-center justify-center rounded-full border text-[0.8125rem]'
           onClick={() => setReadingStatsDialogVisible(true)}
         >
           {_('Goals, reminder and statistics')}

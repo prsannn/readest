@@ -27,6 +27,11 @@ export const shelfOf = ({ readingStatus, progress }: Book): Shelf => {
   return progress && (progress[0] > 1 || progress[1] === 1) ? 'reading' : 'unread';
 };
 
+/** Opened before, if only to its first page. */
+export const isStarted = (book: Book): boolean =>
+  shelfOf(book) === 'reading' ||
+  (shelfOf(book) === 'unread' && book.readingStatus !== 'unread' && !!book.progress);
+
 export const isOnShelf = (filter: ShelfFilter, book: Book): boolean =>
   filter === 'all' || (filter === 'pdf' ? book.format === 'PDF' : shelfOf(book) === filter);
 
@@ -38,7 +43,11 @@ export const filtersFor = (books: Book[]): ShelfFilter[] =>
 
 /** The books being read, last read first; without any, the newest unread ones. */
 export const booksToContinue = (books: Book[]): Book[] => {
-  const reading = kept(books).filter((book) => shelfOf(book) === 'reading');
+  const [last] = kept(books)
+    .filter(isStarted)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  // The book opened last leads, also when it was closed on its first page.
+  const reading = kept(books).filter((book) => book === last || shelfOf(book) === 'reading');
   if (reading.length) {
     return reading.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_TO_CONTINUE);
   }

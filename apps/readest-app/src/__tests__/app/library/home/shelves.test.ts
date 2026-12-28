@@ -48,6 +48,14 @@ describe('booksToContinue', () => {
     expect(booksToContinue([old, recent, removed, unread])).toEqual([recent, old]);
   });
 
+  it('starts with the book opened last, also when it is still on its first page', () => {
+    const reading = book({ progress: [30, 90], updatedAt: 1 });
+    const opened = book({ progress: [1, 90], updatedAt: 9 });
+    const openedBefore = book({ progress: [1, 90], updatedAt: 5 });
+    const done = book({ progress: [90, 90], readingStatus: 'finished', updatedAt: 10 });
+    expect(booksToContinue([reading, openedBefore, opened, done])).toEqual([opened, reading]);
+  });
+
   it('offers the newest unread books when none is being read', () => {
     const first = book({ createdAt: 1 });
     const last = book({ createdAt: 5 });

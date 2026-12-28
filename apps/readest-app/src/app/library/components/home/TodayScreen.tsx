@@ -1,34 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { goalOn, goalWeek, type GoalStreaks, type ReadingGoals } from '@/services/goals/goals';
 import type { DailyNote } from '@/services/notes/dailyNote';
 import { toDateKey } from '@/services/statistics/readingStats';
-import { useLibraryStore } from '@/store/libraryStore';
 import type { Book } from '@/types/book';
-import { getFallbackCoverColor } from '@/utils/cover';
 import { getLocale } from '@/utils/misc';
 import { booksToContinue, headlineFor, listPockets, type Pocket } from '../../utils/shelves';
 import BookCarousel from './BookCarousel';
 import ReaderCard from './ReaderCard';
 import ShelfPockets from './ShelfPockets';
 import TopBar, { type TopBarProps } from './TopBar';
-
-/** The colours of the book in front, spread over the top of the screen. */
-const Glow: React.FC<{ book: Book }> = ({ book }) => {
-  const thumbnail = useLibraryStore((s) => s.coverThumbnails.get(book.hash)?.url);
-  const cover = thumbnail ?? book.metadata?.coverImageUrl ?? book.coverImageUrl;
-  return (
-    <div
-      key={book.hash}
-      aria-hidden='true'
-      className='info-in eink:hidden pointer-events-none absolute -inset-x-16 -top-16 h-145 bg-cover bg-center opacity-40 blur-[60px] saturate-150 [mask-image:linear-gradient(#000_35%,transparent)]'
-      style={{
-        backgroundColor: getFallbackCoverColor(book.hash),
-        backgroundImage: cover ? `url("${cover}")` : undefined,
-      }}
-    />
-  );
-};
 
 interface TodayScreenProps extends TopBarProps {
   books: Book[];
@@ -60,17 +41,15 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
   const today = toDateKey(now);
   const toContinue = useMemo(() => booksToContinue(books), [books]);
   const pockets = useMemo(() => listPockets(books), [books]);
-  const [front, setFront] = useState<Book | null>(null);
-  const shown = toContinue.find(({ hash }) => hash === front?.hash) ?? toContinue[0];
   const goal = goalOn(goals, today);
   const secondsToday = daily.get(today) ?? 0;
   const noteBook = note && books.find(({ hash, deletedAt }) => hash === note.hash && !deletedAt);
 
   return (
-    <div className='relative min-h-0 grow overflow-x-hidden overflow-y-auto'>
-      {shown && <Glow book={shown} />}
+    <div className='book-stage relative min-h-0 grow overflow-x-hidden overflow-y-auto'>
       <TopBar
         {...topBar}
+        title={_('Today')}
         label={new Intl.DateTimeFormat(getLocale(), {
           weekday: 'long',
           day: 'numeric',
@@ -78,7 +57,7 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
         }).format(now)}
       />
       <div className='relative mx-auto max-w-3xl pb-12'>
-        <h1 className='text-display px-5 pe-12 pt-2 text-[2.5rem]'>
+        <h1 className='text-display relative z-1 px-5 pe-12 pt-2 text-[2.5rem]'>
           {headlineFor({ secondsToday, goal, streak: streaks.current }, _)}
         </h1>
         {toContinue.length > 0 && (
@@ -86,11 +65,10 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
             books={toContinue}
             onOpen={(book) => onOpenBook(book)}
             onDetails={onShowDetails}
-            onFront={setFront}
           />
         )}
         <section className='px-5 pt-8'>
-          <button type='button' className='block w-full' onClick={onOpenCard}>
+          <button type='button' className='press block w-full' onClick={onOpenCard}>
             <ReaderCard
               daily={daily}
               goals={goals}
@@ -122,7 +100,7 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
           <section className='px-5 pt-12'>
             <button
               type='button'
-              className='block w-full text-start'
+              className='press block w-full text-start'
               onClick={() => onOpenBook(noteBook, note.cfi)}
             >
               <span className='text-label text-base-content/60'>{_('You once underlined')}</span>

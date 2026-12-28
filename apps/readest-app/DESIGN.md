@@ -1194,5 +1194,16 @@ The library's four screens (Today, Library, Notes, Card) live in
   book, never over a page being read, and each thing once.
 - **Kind to a missed day.** A streak forgives one missed day a week, shown as "Rest".
   Nothing is taken away, counted down or shown to others.
-- **Motion** is only the stamp coming down and lines fading in; both stop under reduced
-  motion and e-ink. On e-ink the blur, shadow and glow go and borders take over.
+- **Motion** follows the finger or answers it, and is made of transform and opacity only,
+  so it runs while the main thread is busy.
+  - `press` on whatever is tapped. `--ease-spring` for what a finger pushes, `--ease-glide`
+    for what crosses the screen.
+  - Today's books, their colours and titles are tied to the scroll position with scroll
+    timelines (`book-stage`), as is the title in the top bar. No scroll handler moves anything.
+  - A cover opens into its book and closes back to its place: `src/utils/bookFlight.ts`.
+    Any cover with `data-cover` can be where it lands.
+  - The four screens stay in place under the open one (`ScreenStack`). Mark the closed ones
+    with an attribute: a class, `inert` or `visibility` restyles everything inside.
+  - No `backdrop-filter` or wide `blur()` on anything that scrolls. Draw the blur once
+    (`CoverGlow`, `pocket-behind`).
+  - Reduced motion and e-ink stop all of it.

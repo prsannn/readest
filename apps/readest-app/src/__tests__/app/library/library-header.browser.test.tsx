@@ -7,6 +7,7 @@ import Menu from '@/components/Menu';
 import LibraryHeader from '@/app/library/components/LibraryHeader';
 import { DEFAULT_BOOK_SEARCH_CONFIG } from '@/services/constants';
 import { addLibrarySearchHistory } from '@/app/library/utils/searchHistory';
+import { settleMotion } from '@/__tests__/helpers/motion';
 
 const platform = vi.hoisted(() => ({ trafficLightVisible: false }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: null }) }));
@@ -224,6 +225,7 @@ it.each([
   ]) {
     const toggle = getByRole('button', { name: label });
     fireEvent.click(toggle);
+    settleMotion();
     const menu = container.querySelector(selector!) as HTMLElement;
     const overlay = container.querySelector('.overlay') as HTMLElement;
     gaps.push(menu.getBoundingClientRect().top - toggle.getBoundingClientRect().bottom);

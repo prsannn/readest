@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import { useEnv } from '@/context/EnvContext';
@@ -11,6 +12,8 @@ import MarkStamp from './MarkStamp';
 /** When the stamp meets the card, see `stamp-down` in globals.css. */
 const STAMP_LANDS_MS = 730;
 const RUNS = [7, 30, 100];
+/** As long as `veil` takes to fade, see globals.css. */
+const LEAVE_MS = 260;
 
 interface MomentsProps {
   moments: Moment[];
@@ -38,7 +41,12 @@ const Moments: React.FC<MomentsProps> = ({
   const [index, setIndex] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
   const moment = moments[index];
-  const next = () => (index + 1 < moments.length ? setIndex(index + 1) : onDone());
+  const [isLeaving, setIsLeaving] = useState(false);
+  const next = () => {
+    if (index + 1 < moments.length) return setIndex(index + 1);
+    setIsLeaving(true);
+    setTimeout(onDone, LEAVE_MS);
+  };
   useKeyDownActions({ onCancel: next });
 
   useEffect(() => {
@@ -80,7 +88,10 @@ const Moments: React.FC<MomentsProps> = ({
       role='dialog'
       aria-modal='true'
       aria-label={title}
-      className='bg-base-200/90 eink:bg-base-100 fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 px-6 not-eink:backdrop-blur-xl'
+      className={clsx(
+        'veil bg-base-200/95 eink:bg-base-100 fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 px-6',
+        isLeaving && 'pointer-events-none opacity-0',
+      )}
       onClick={next}
     >
       <div key={index} className='info-in flex w-full max-w-sm flex-col items-center gap-8'>
@@ -97,7 +108,7 @@ const Moments: React.FC<MomentsProps> = ({
       <button
         ref={button}
         type='button'
-        className='btn btn-contrast text-label h-13 w-full max-w-sm rounded-full text-[0.8125rem] font-medium'
+        className='press btn btn-contrast text-label h-13 w-full max-w-sm rounded-full text-[0.8125rem] font-medium'
         onClick={(event) => {
           event.stopPropagation();
           next();

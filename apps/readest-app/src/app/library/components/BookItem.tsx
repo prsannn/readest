@@ -145,6 +145,7 @@ const BookItem: React.FC<BookItemProps> = ({
       {/* The fixed cell in Grid (Fit); no box of its own elsewhere. */}
       <div className={fitInCell ? 'relative aspect-28/41' : 'contents'}>
         <div
+          data-cover={book.hash}
           title={coverOnly ? book.title : undefined}
           className={clsx(
             'bookitem-main flex justify-center overflow-hidden rounded-sm',

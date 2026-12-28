@@ -9,6 +9,7 @@ import ProgressBar from '@/app/reader/components/ProgressBar';
 import { DEFAULT_BOOK_LAYOUT, DEFAULT_BOOK_STYLE, DEFAULT_VIEW_CONFIG } from '@/services/constants';
 import type { BookProgress, ViewSettings } from '@/types/book';
 import '@/styles/globals.css';
+import { settleMotion } from '@/__tests__/helpers/motion';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
@@ -162,6 +163,7 @@ it('keeps every visible row of an open header menu above the footer tap strip (#
   expect(strip.getBoundingClientRect().top).toBe(494 - 144);
 
   fireEvent.click(screen.getByRole('button', { name: 'View Options' }));
+  settleMotion();
   const menu = container.querySelector('.view-menu') as HTMLElement;
   menu.scrollTop = menu.scrollHeight;
   const menuRect = menu.getBoundingClientRect();

@@ -15,6 +15,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useEffect, useState } from 'react';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { page } from 'vitest/browser';
+import { settleMotion } from '@/__tests__/helpers/motion';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (value: string) => value,
@@ -171,7 +172,7 @@ describe('Dialog snap return frames', () => {
         Sheet content
       </Dialog>,
     );
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    settleMotion();
     const box = document.querySelector('.modal-box') as HTMLElement;
     const handle = document.querySelector('.drag-handle') as HTMLElement;
     const restingTop = box.getBoundingClientRect().top;

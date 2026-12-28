@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { isBookFlying } from '@/utils/bookFlight';
 
 const NavigationTransition = createContext((navigate: () => void) => navigate());
 
@@ -25,7 +26,9 @@ export function ViewTransitions({ children }: { children: ReactNode }) {
   useEffect(() => () => pending.current?.(), []);
 
   const navigate = useCallback((update: () => void) => {
-    if (!document.startViewTransition) return update();
+    // A cover opening into its book covers the change, and a transition would
+    // freeze it.
+    if (!document.startViewTransition || isBookFlying()) return update();
     pending.current?.();
     const transition = document.startViewTransition(
       () =>

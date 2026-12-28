@@ -38,7 +38,7 @@ const HomeBar: React.FC<HomeBarProps> = ({ tab, onChange }) => {
     <nav
       aria-label={_('Library screens')}
       className={clsx(
-        'bg-base-200 eink:border-t eink:border-base-content relative z-30 shrink-0',
+        'bg-base-200 eink:bg-base-100 eink:border-t eink:border-base-content relative z-30 shrink-0',
         // Pages fade out above it.
         'not-eink:before:absolute not-eink:before:inset-x-0 not-eink:before:bottom-full not-eink:before:h-8',
         'not-eink:before:pointer-events-none not-eink:before:bg-linear-to-t',
@@ -56,13 +56,12 @@ const HomeBar: React.FC<HomeBarProps> = ({ tab, onChange }) => {
                 type='button'
                 aria-current={isOpen ? 'page' : undefined}
                 className={clsx(
-                  'flex h-15 w-full flex-col items-center justify-center gap-1',
-                  'not-eink:transition-opacity duration-150',
+                  'press flex h-15 w-full flex-col items-center justify-center gap-1',
                   !isOpen && 'opacity-60',
                 )}
                 onClick={() => onChange(id)}
               >
-                <Shown className='size-6' aria-hidden='true' />
+                <Shown className={clsx('size-6', isOpen && 'icon-pop')} aria-hidden='true' />
                 <span className='text-[0.6875rem] font-medium leading-none'>{label}</span>
               </button>
             </li>

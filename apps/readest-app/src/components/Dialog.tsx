@@ -10,6 +10,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useDeviceControlStore } from '@/store/deviceStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
+import { dropSheet } from '@/utils/sheetMotion';
 import { eventDispatcher } from '@/utils/event';
 import { getHorizontalInsetStyle } from '@/utils/insets';
 import { focusEnd, hasTabStopAhead } from '@/utils/tabFocus';
@@ -167,6 +168,31 @@ const Dialog: React.FC<DialogProps> = ({
     }
     const timer = setTimeout(() => setIsBodyHoldOver(true), CLOSE_TRANSITION_MS);
     return () => clearTimeout(timer);
+  }, [isOpen]);
+
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+  // Before it leaves the page: the cleanup of a layout effect.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    return () => {
+      if (dialog && isOpenRef.current) dropSheet(dialog);
+    };
+  }, []);
+
+  // The page a sheet covers steps back a little, see `library-body` in globals.css.
+  useEffect(() => {
+    if (!isOpen) return;
+    const page = dialogRef.current
+      ?.closest('.library-page')
+      ?.querySelector<HTMLElement>(':scope > .library-body');
+    if (!page) return;
+    page.dataset['behind'] = String(Number(page.dataset['behind'] ?? 0) + 1);
+    return () => {
+      const left = Number(page.dataset['behind']) - 1;
+      if (left > 0) page.dataset['behind'] = String(left);
+      else delete page.dataset['behind'];
+    };
   }, [isOpen]);
 
   useLayoutEffect(() => {

@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
+import { page } from 'vitest/browser';
 
 await import('@/styles/globals.css');
 
@@ -56,9 +57,17 @@ describe('.modal-box outside an open .modal', () => {
     expect(boxStyle().opacity).toBe(1);
   });
 
-  it('still hides inside a closed .modal so the close transition survives', () => {
+  it('still hides inside a closed .modal so the close transition survives', async () => {
+    await page.viewport(1024, 768);
     mount(`<dialog class='modal'><div class='modal-box'>body</div></dialog>`);
     expect(boxStyle().opacity).toBe(0);
+  });
+
+  it('waits below the screen inside a closed .modal on a phone', async () => {
+    await page.viewport(390, 844);
+    mount(`<dialog class='modal'><div class='modal-box'>body</div></dialog>`);
+    const box = document.querySelector('.modal-box') as HTMLElement;
+    expect(getComputedStyle(box).translate).toBe('0px 100%');
   });
 
   it('still paints inside an open .modal', () => {

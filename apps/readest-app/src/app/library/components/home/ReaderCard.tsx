@@ -133,6 +133,8 @@ interface ReaderCardProps {
   title: React.ReactNode;
   aside: React.ReactNode;
   isMonth?: boolean;
+  /** Where a newly shown month slides in from. */
+  monthFrom?: string;
   /** Today is being stamped: the stamp comes down in full size. */
   isStamping?: boolean;
   today?: Date;
@@ -148,6 +150,7 @@ const ReaderCard: React.FC<ReaderCardProps> = ({
   title,
   aside,
   isMonth,
+  monthFrom,
   isStamping,
   today = new Date(),
   children,
@@ -174,7 +177,14 @@ const ReaderCard: React.FC<ReaderCardProps> = ({
           ))}
         </div>
       )}
-      <ol className='grid grid-cols-7 border-s border-t border-(--card-rule)'>
+      <ol
+        key={monthFrom && days.find(Boolean)?.getMonth()}
+        className={clsx(
+          'grid grid-cols-7 border-s border-t border-(--card-rule)',
+          monthFrom && 'month-in',
+        )}
+        style={monthFrom ? ({ '--from': monthFrom } as React.CSSProperties) : undefined}
+      >
         {days.map((date, index) =>
           date ? (
             <DayCell

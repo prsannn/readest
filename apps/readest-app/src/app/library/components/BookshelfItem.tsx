@@ -522,7 +522,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
             : undefined
         }
         style={{
-          transition: 'transform 0.2s',
+          transition: 'scale 420ms var(--ease-spring)',
         }}
         onKeyDown={handleKeyDown}
         onFocus={(e) => {

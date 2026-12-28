@@ -1,18 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import NotesView from '@/components/notes/NotesView';
 import { setVocabularyDialogVisible } from '@/components/vocabulary/VocabularyDialog';
 import { useEnv } from '@/context/EnvContext';
 import { useDailyNote } from '@/hooks/useDailyNote';
+import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useReadingRecord } from '@/hooks/useReadingRecord';
 import { useTranslation } from '@/hooks/useTranslation';
 import { DEFAULT_GOALS, goalOn, goalStreaks, goalWeek } from '@/services/goals/goals';
 import { listMarks } from '@/services/goals/marks';
 import { takeMoments, type Moment } from '@/services/goals/moments';
 import { toDateKey } from '@/services/statistics/readingStats';
-import type { LibraryTab } from '@/store/libraryTabStore';
+import { useLibraryTabStore, type LibraryTab } from '@/store/libraryTabStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { Book } from '@/types/book';
+import { whenBookLanded } from '@/utils/bookFlight';
 import type { Pocket } from '../../utils/shelves';
 import CardScreen from './CardScreen';
 import HomeBar from './HomeBar';
@@ -21,9 +23,91 @@ import ReaderCard from './ReaderCard';
 import TodayScreen from './TodayScreen';
 import TopBar, { type TopBarProps } from './TopBar';
 
+// The other screens are made once the first one has settled.
+const PREPARE_MS = 1200;
+const TABS: LibraryTab[] = ['library', 'today', 'notes', 'card'];
+
+type Screens = Record<LibraryTab, React.ReactNode>;
+
+/** The open screen. A search or a group is always on the shelf. */
+const useOpenScreen = (isShelfOnly: boolean): LibraryTab => {
+  const tab = useLibraryTabStore((s) => s.tab);
+  return isShelfOnly ? 'library' : tab;
+};
+
+/**
+ * The screens, one on top of the other. A closed one stays as it is under the
+ * open one: building it again, or only hiding it (its whole content is styled
+ * anew), is what made changing screens stutter. This alone follows the open
+ * screen, so a change renders no screen again.
+ */
+const ScreenStack: React.FC<{ screens: Screens; isShelfOnly: boolean; isReady: boolean }> = ({
+  screens,
+  isShelfOnly,
+  isReady,
+}) => {
+  const { appService } = useEnv();
+  const open = useOpenScreen(isShelfOnly);
+  const [isPrepared, setIsPrepared] = useState(false);
+  const firstOpen = useRef(open);
+  const hasMoved = useRef(false);
+  if (open !== firstOpen.current) hasMoved.current = true;
+
+  useEffect(() => {
+    if (!isReady) return;
+    const timer = setTimeout(() => React.startTransition(() => setIsPrepared(true)), PREPARE_MS);
+    return () => clearTimeout(timer);
+  }, [isReady]);
+
+  return (
+    <div className='relative isolate min-h-0 grow'>
+      {TABS.map(
+        (id) =>
+          // The shelf also takes imports and deletions, so it is always there.
+          (id === 'library' || (isReady && (open === id || isPrepared))) && (
+            <div
+              key={id}
+              data-closed={open === id ? undefined : ''}
+              aria-hidden={open !== id}
+              // Costs a restyle of the screen, for a keyboard phones don't have.
+              inert={!appService?.isMobile && open !== id}
+              // Attributes, not classes: a class change restyles all that is inside.
+              data-moved={hasMoved.current ? '' : undefined}
+              className='library-screen absolute inset-0 flex flex-col'
+            >
+              {screens[id]}
+            </div>
+          ),
+      )}
+    </div>
+  );
+};
+
+const ScreensBar: React.FC<{ isShelfOnly: boolean; onTab: (tab: LibraryTab) => void }> = ({
+  isShelfOnly,
+  onTab,
+}) => <HomeBar tab={useOpenScreen(isShelfOnly)} onChange={onTab} />;
+
+/** The phone's back key goes up a group, then to Today, and only then leaves. */
+const BackKey: React.FC<{ isShelfOnly: boolean; hasBooks: boolean; onBack: () => void }> = ({
+  isShelfOnly,
+  hasBooks,
+  onBack,
+}) => {
+  const { appService } = useEnv();
+  const open = useOpenScreen(isShelfOnly);
+  useKeyDownActions({
+    onCancel: onBack,
+    enabled: !!appService?.isAndroidApp && hasBooks && open !== 'today',
+  });
+  return null;
+};
+
 interface LibraryScreensProps extends TopBarProps {
-  tab: LibraryTab;
+  /** Only the shelf can be open now. */
+  isShelfOnly: boolean;
   onTab: (tab: LibraryTab) => void;
+  onBack: () => void;
   /** The bar gives way to other bars at the bottom. */
   hideBar: boolean;
   books: Book[];
@@ -31,18 +115,22 @@ interface LibraryScreensProps extends TopBarProps {
   onOpenBook: (book: Book, cfi?: string) => void;
   onShowDetails: (book: Book) => void;
   onOpenPocket: (pocket: Pocket) => void;
+  /** The shelf itself, the library screen. */
+  children: React.ReactNode;
 }
 
 /** The screens beside the shelf, the bar between them, and what was just earned. */
 const LibraryScreens: React.FC<LibraryScreensProps> = ({
-  tab,
+  isShelfOnly,
   onTab,
+  onBack,
   hideBar,
   books,
   libraryLoaded,
   onOpenBook,
   onShowDetails,
   onOpenPocket,
+  children,
   ...topBar
 }) => {
   const _ = useTranslation();
@@ -87,8 +175,14 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
       marks: marks.filter((mark) => mark.earned).map(({ id }) => id),
       finished: finished.filter(({ deletedAt }) => !deletedAt),
     });
-    if (earned.length) setMoments((shown) => [...shown, ...earned]);
+    if (!earned.length) return;
+    // Not over the book still on its way back to the shelf.
+    void whenBookLanded().then(() => setMoments((shown) => [...shown, ...earned]));
   }, [isFresh, libraryLoaded, highlights, daily, goals, marks, finished, today]);
+
+  useEffect(() => {
+    if (libraryLoaded) whenBookLanded.libraryShown();
+  }, [libraryLoaded]);
 
   const changeTab = (next: LibraryTab) => {
     if (appService?.hasHaptics) void impactFeedback('light');
@@ -97,50 +191,62 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
 
   return (
     <>
-      {tab === 'today' && (
-        <TodayScreen
-          {...topBar}
-          books={books}
-          daily={daily}
-          goals={goals}
-          streaks={streaks}
-          note={note}
-          onOpenBook={onOpenBook}
-          onShowDetails={onShowDetails}
-          onOpenPocket={onOpenPocket}
-          onOpenCard={() => changeTab('card')}
-        />
-      )}
-      {tab === 'notes' && (
-        <div className='min-h-0 grow overflow-y-auto'>
-          <TopBar {...topBar} label={_('From all your books')} />
-          <div className='mx-auto max-w-3xl px-5 pb-8'>
-            <div className='mb-5 flex items-end justify-between gap-3 pt-2'>
-              <h1 className='text-display text-[2.5rem]'>{_('Notes')}</h1>
-              <button
-                type='button'
-                className='text-label touch-target py-1.5 underline underline-offset-4'
-                onClick={() => setVocabularyDialogVisible(true)}
-              >
-                {_('Vocabulary')}
-              </button>
+      <BackKey
+        isShelfOnly={isShelfOnly}
+        hasBooks={books.some((book) => !book.deletedAt)}
+        onBack={onBack}
+      />
+      <ScreenStack
+        isShelfOnly={isShelfOnly}
+        isReady={libraryLoaded}
+        screens={{
+          library: children,
+          today: (
+            <TodayScreen
+              {...topBar}
+              books={books}
+              daily={daily}
+              goals={goals}
+              streaks={streaks}
+              note={note}
+              onOpenBook={onOpenBook}
+              onShowDetails={onShowDetails}
+              onOpenPocket={onOpenPocket}
+              onOpenCard={() => changeTab('card')}
+            />
+          ),
+          notes: (
+            <div className='min-h-0 grow overflow-y-auto'>
+              <TopBar {...topBar} title={_('Notes')} label={_('From all your books')} />
+              <div className='mx-auto max-w-3xl px-5 pb-8'>
+                <div className='mb-5 flex items-end justify-between gap-3 pt-2'>
+                  <h1 className='text-display text-[2.5rem]'>{_('Notes')}</h1>
+                  <button
+                    type='button'
+                    className='press text-label touch-target py-1.5 underline underline-offset-4'
+                    onClick={() => setVocabularyDialogVisible(true)}
+                  >
+                    {_('Vocabulary')}
+                  </button>
+                </div>
+                <NotesView onOpen={onOpenBook} />
+              </div>
             </div>
-            <NotesView onOpen={onOpenBook} />
-          </div>
-        </div>
-      )}
-      {tab === 'card' && (
-        <CardScreen
-          {...topBar}
-          daily={daily}
-          goals={goals}
-          streaks={streaks}
-          marks={marks}
-          finished={finishedThisYear}
-          onShowDetails={onShowDetails}
-        />
-      )}
-      {!hideBar && <HomeBar tab={tab} onChange={changeTab} />}
+          ),
+          card: (
+            <CardScreen
+              {...topBar}
+              daily={daily}
+              goals={goals}
+              streaks={streaks}
+              marks={marks}
+              finished={finishedThisYear}
+              onShowDetails={onShowDetails}
+            />
+          ),
+        }}
+      />
+      {!hideBar && <ScreensBar isShelfOnly={isShelfOnly} onTab={changeTab} />}
       {moments.length > 0 && (
         <Moments
           moments={moments}
