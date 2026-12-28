@@ -5,8 +5,10 @@
  */
 import type { BookDoc } from '@/libs/document';
 import { readPassages } from '@/services/xray/bookText';
+import { lightModelOf } from '@/services/translators/custom/openaiCompatible';
 import type { CustomTranslator } from '@/types/translation';
 import { formatTitle } from '@/utils/book';
+import { stubTranslation as _ } from '@/utils/misc';
 import { askForJson, BOOK_TYPES, type BookType } from './analysis';
 
 const EXCERPTS = 6;
@@ -104,8 +106,18 @@ export const judgeBook = async (
   const { sample, chars } = await sampleBook(bookDoc, signal);
   if (chars < MIN_CHARS) return 'nothing';
   const system = buildVerdictPrompt(targetLang);
-  const reply = await askForJson(translator, system, sample, signal, TIMEOUT_MS);
-  const verdict = parseVerdict(reply, chars);
-  if (!verdict) throw new Error('The AI gave no usable verdict.');
-  return verdict;
+  const judge = async (model: CustomTranslator) => {
+    const reply = await askForJson(model, system, sample, signal, TIMEOUT_MS);
+    const verdict = parseVerdict(reply, chars);
+    if (!verdict) throw new Error(_('The AI provider returned an incomplete entry.'));
+    return verdict;
+  };
+  // A free plan allows few requests a day to the larger models: those are for the guides.
+  const light = lightModelOf(translator);
+  try {
+    return await judge(light);
+  } catch (err) {
+    if (light === translator) throw err;
+    return judge(translator);
+  }
 };

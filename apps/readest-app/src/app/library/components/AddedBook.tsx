@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import VerdictSheet from '@/components/guide/VerdictSheet';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -18,12 +18,21 @@ const AddedBook: React.FC<{ onOpen: (book: Book) => void }> = ({ onOpen }) => {
     added ? s.settings.guides?.[added]?.verdict : undefined,
   );
 
+  const [error, setError] = useState('');
+
   useEffect(() => {
     if (!book) return;
-    void welcomeBook({ envConfig, book }).then((found) => {
-      // Too short to matter, or there was no answer.
-      if (!found && useGuideStore.getState().added === book.hash) setAdded(null);
-    });
+    setError('');
+    const isShown = () => useGuideStore.getState().added === book.hash;
+    welcomeBook({ envConfig, book }).then(
+      // Too short to matter.
+      (found) => {
+        if (!found && isShown()) setAdded(null);
+      },
+      (err) => {
+        if (isShown()) setError(_(err instanceof Error ? err.message : String(err)));
+      },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.hash]);
 
@@ -39,6 +48,7 @@ const AddedBook: React.FC<{ onOpen: (book: Book) => void }> = ({ onOpen }) => {
     <VerdictSheet
       book={book}
       verdict={verdict}
+      error={error}
       title={_('Just added')}
       onSkim={() => choose('skim')}
       onRead={() => choose('read')}

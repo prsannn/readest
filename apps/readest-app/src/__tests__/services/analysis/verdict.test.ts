@@ -65,6 +65,24 @@ describe('judgeBook', () => {
     await expect(judge()).rejects.toThrow();
   });
 
+  it('asks the small Gemini model, which allows far more a day, and the chosen one if it fails', async () => {
+    const gemini = {
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      model: 'gemini-3.8-flash',
+    } as CustomTranslator;
+    const models = () => chatMock.mock.calls.map(([{ model }]) => model);
+    reply({});
+    await judgeBook(gemini, bookDoc, 'en', signal);
+    expect(models()).toEqual(['gemini-3.5-flash-lite']);
+    chatMock.mockRejectedValueOnce(new Error('gone'));
+    expect(await judgeBook(gemini, bookDoc, 'en', signal)).toMatchObject({ way: 'skim' });
+    expect(models().slice(1)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+    // Another service has no second model to ask.
+    chatMock.mockReset().mockRejectedValue(new Error('busy'));
+    await expect(judge()).rejects.toThrow('busy');
+    expect(chatMock).toHaveBeenCalledTimes(1);
+  });
+
   it('has nothing to say about a short text or one without text', async () => {
     passagesMock.mockImplementation(async function* () {
       yield { position: 1, text: 'short' };

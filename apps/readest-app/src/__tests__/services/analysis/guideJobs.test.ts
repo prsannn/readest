@@ -72,7 +72,8 @@ describe('checkBook', () => {
     await checkBook(input('a'));
     expect(mocks.judge).toHaveBeenCalledTimes(1);
     mocks.judge.mockRejectedValueOnce(new Error('busy'));
-    expect(await checkBook(input('b'))).toBeNull();
+    await expect(checkBook(input('b'))).rejects.toThrow('busy');
+    expect(job('b')).toBeUndefined();
     mocks.judge.mockResolvedValue(skim);
     expect(await checkBook(input('b'))).toEqual(skim);
   });

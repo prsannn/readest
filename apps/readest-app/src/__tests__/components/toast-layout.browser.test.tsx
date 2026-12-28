@@ -101,6 +101,21 @@ describe('Toast layout', () => {
     expect(box.right).toBeLessThanOrEqual(window.innerWidth - TOAST_GAP);
   });
 
+  it('shows the whole of a long info toast on a phone', async () => {
+    await page.viewport(360, 752);
+    const text =
+      'I couldn’t check if you can skim this book. The daily limit is used up. Try again tomorrow or change the model.';
+    const toast = await showToast({ type: 'info', message: text });
+    const message = screen.getByText(text);
+    const box = toast.querySelector('.alert')!.getBoundingClientRect();
+
+    expect(getComputedStyle(message).whiteSpace).toBe('normal');
+    expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+    expect(message.scrollHeight).toBeLessThanOrEqual(message.clientHeight);
+    expect(box.left).toBeGreaterThanOrEqual(TOAST_GAP);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth - TOAST_GAP);
+  });
+
   it('keeps a long info toast within the desktop width cap', async () => {
     await page.viewport(1024, 768);
     const toast = await showToast({

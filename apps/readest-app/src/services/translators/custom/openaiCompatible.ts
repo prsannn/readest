@@ -189,6 +189,10 @@ const backupOf = (config: CustomTranslator): CustomTranslator | null =>
     ? { ...config, model: GEMINI_BACKUP_MODEL }
     : null;
 
+/** The model with the largest free limit, for small questions that would eat into the chosen one's. */
+export const lightModelOf = (config: CustomTranslator): CustomTranslator =>
+  backupOf(config) ?? config;
+
 /**
  * Runs one chat request, honouring the translator's Thinking setting where the
  * model allows it. When Gemini turns the chosen model away, over a limit or

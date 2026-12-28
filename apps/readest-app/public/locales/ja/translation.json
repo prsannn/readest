@@ -3415,5 +3415,9 @@
   "With the guide": "__STRING_NOT_TRANSLATED__",
   "Cover to cover": "__STRING_NOT_TRANSLATED__",
   "With a guide": "__STRING_NOT_TRANSLATED__",
-  "Open the guide": "__STRING_NOT_TRANSLATED__"
+  "Open the guide": "__STRING_NOT_TRANSLATED__",
+  "Skim guide": "__STRING_NOT_TRANSLATED__",
+  "Best read in full. {{reason}}": "__STRING_NOT_TRANSLATED__",
+  "I couldn’t check if you can skim this book. {{reason}}": "__STRING_NOT_TRANSLATED__",
+  "I couldn’t check this one": "__STRING_NOT_TRANSLATED__"
 }

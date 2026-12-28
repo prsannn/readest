@@ -8,9 +8,13 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useGuideStore } from '@/store/guideStore';
 import { useReaderStore } from '@/store/readerStore';
 import type { Book } from '@/types/book';
+import { eventDispatcher } from '@/utils/event';
 
 /** Further into a book than this, the reader has made up their mind. */
 const MAX_SHARE_READ = 0.2;
+
+/** Once until the app is started again: it is the same reason for the next book. */
+let hasToldOfFailure = false;
 
 /** Looks at a book that was in the library before books were looked at, once, when it is opened. */
 const GuideOffer: React.FC = () => {
@@ -27,10 +31,24 @@ const GuideOffer: React.FC = () => {
     const [page, pages] = book.progress ?? [0, 1];
     if (page / pages > MAX_SHARE_READ || book.readingStatus === 'finished') return;
     let isGone = false;
-    void checkBook({ envConfig, book, bookDoc }).then((verdict) => {
-      if (isGone || !verdict || verdict.way === 'read' || guideOf(book.hash)?.way) return;
-      setOffer({ book, verdict });
-    });
+    const tell = (message: string) =>
+      void eventDispatcher.dispatch('toast', { type: 'info', message, timeout: 9000 });
+    checkBook({ envConfig, book, bookDoc }).then(
+      (verdict) => {
+        if (isGone || !verdict || guideOf(book.hash)?.way) return;
+        if (verdict.way === 'read') {
+          tell(_('Best read in full. {{reason}}', { reason: verdict.reason }));
+        } else {
+          setOffer({ book, verdict });
+        }
+      },
+      (err) => {
+        if (isGone || hasToldOfFailure) return;
+        hasToldOfFailure = true;
+        const reason = _(err instanceof Error ? err.message : String(err));
+        tell(_('I couldn’t check if you can skim this book. {{reason}}', { reason }));
+      },
+    );
     return () => {
       isGone = true;
     };

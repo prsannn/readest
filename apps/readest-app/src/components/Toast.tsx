@@ -107,7 +107,7 @@ export const Toast = () => {
     const { message, type = 'info', timeout, className = '', callback = null } = event.detail;
     setToastMessage(message);
     setToastType(type);
-    if (timeout) setToastTimeout(timeout);
+    setToastTimeout(timeout || 5000);
     if (callback && typeof callback === 'function') {
       setTimeout(() => callback(), timeout || 5000);
     }
@@ -169,7 +169,7 @@ export const Toast = () => {
               'max-h-[50vh] flex-1 overflow-y-auto',
               'font-sans text-base font-medium leading-snug sm:text-sm',
               toastType === 'info'
-                ? 'max-w-[60vw] truncate sm:max-w-[80vw]'
+                ? 'max-w-[70vw] whitespace-normal break-words sm:max-w-[80vw]'
                 : 'min-w-[60vw] max-w-[80vw] whitespace-normal break-words sm:min-w-40 sm:max-w-80',
               messageClass,
             )}

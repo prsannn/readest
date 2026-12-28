@@ -679,7 +679,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       <MenuItem label={_('Notes & Study Cards')} Icon={PiNotebook} onClick={openNotes} />
       <MenuItem label={_('Ask about this book')} Icon={PiChatCircleText} onClick={openAsk} />
       <MenuItem label={_('Recap')} Icon={PiClockCounterClockwise} onClick={openRecap} />
-      <MenuItem label={_('Book analysis')} Icon={PiTreeStructure} onClick={openAnalysis} />
+      <MenuItem label={_('Skim guide')} Icon={PiTreeStructure} onClick={openAnalysis} />
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       <hr aria-hidden='true' className='border-base-300 my-1' />
 

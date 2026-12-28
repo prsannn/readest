@@ -1227,5 +1227,7 @@ over the reader; one that is worth its whole length opens at its page. The state
   shape, for e-ink.
 - **When in doubt, read in full.** The verdict asks when it isn't sure, with reading in full
   as the main button, and the reader can change their mind in the book's menu on Today.
+- **Never silent.** A book that could not be looked at says why, and the choice stays with the
+  reader. The first look goes to the small model, so that it doesn't use up the large one.
 - **Reviews** come after 1, 4 and 14 days, three questions each, missed ones first. One left
   undone stays where it is; nothing is counted against the reader.

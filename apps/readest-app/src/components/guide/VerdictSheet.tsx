@@ -13,6 +13,8 @@ interface VerdictSheetProps {
   book: Book | null;
   /** Undefined while the book is still looked at. */
   verdict: Verdict | undefined;
+  /** Why there is no verdict: the choice is the reader's alone. */
+  error?: string;
   title: string;
   onSkim: () => void;
   onRead: () => void;
@@ -38,6 +40,7 @@ const Time: React.FC<{ label: string; time: string; isMain?: boolean }> = ({
 const VerdictSheet: React.FC<VerdictSheetProps> = ({
   book,
   verdict,
+  error,
   title,
   onSkim,
   onRead,
@@ -53,7 +56,7 @@ const VerdictSheet: React.FC<VerdictSheetProps> = ({
   };
   const full = verdict && formatMinutes(Math.round(bookMinutes(verdict.chars) / 5) * 5, _);
   const guided = verdict && formatMinutes(guessGuideMinutes(verdict.chars), _);
-  const canSkim = verdict && verdict.type !== 'fiction';
+  const canSkim = verdict?.type !== 'fiction';
   return (
     <Dialog
       isOpen={!!book}
@@ -69,34 +72,40 @@ const VerdictSheet: React.FC<VerdictSheetProps> = ({
           style={tint}
         >
           <div className='flex justify-center pb-6 pt-2'>
-            <BoundBook book={book} className={verdict ? 'w-29' : 'guide-breath w-29'} />
+            <BoundBook book={book} className={verdict || error ? 'w-29' : 'guide-breath w-29'} />
           </div>
-          {!verdict && (
+          {!verdict && !error && (
             <p className='text-display text-center text-[1.75rem]' role='status'>
               {_('Taking a first look…')}
             </p>
           )}
-          {verdict && (
+          {(verdict || error) && (
             <div className='guide-in flex grow flex-col'>
-              <h1 className='text-display text-[2.375rem]'>{headline[verdict.way]}</h1>
-              <p className='text-base-content/85 mt-3.5 leading-normal' dir='auto'>
-                {verdict.reason}
+              <h1 className='text-display text-[2.375rem]'>
+                {verdict ? headline[verdict.way] : _('I couldn’t check this one')}
+              </h1>
+              <p className='text-base-content/85 mb-6 mt-3.5 leading-normal' dir='auto'>
+                {verdict ? verdict.reason : error}
               </p>
-              <div className='border-base-content/15 eink:border-base-content mb-6 mt-5 flex gap-8 border-t pt-4'>
-                {verdict.way === 'skim' ? (
-                  <>
-                    <Time label={_('With the guide')} time={guided!} isMain />
-                    <Time label={_('Cover to cover')} time={full!} />
-                  </>
-                ) : (
-                  <>
-                    <Time label={_('Cover to cover')} time={full!} isMain />
-                    {verdict.way === 'unsure' && <Time label={_('With a guide')} time={guided!} />}
-                  </>
-                )}
-              </div>
+              {verdict && (
+                <div className='border-base-content/15 eink:border-base-content mb-6 flex gap-8 border-t pt-4'>
+                  {verdict.way === 'skim' ? (
+                    <>
+                      <Time label={_('With the guide')} time={guided!} isMain />
+                      <Time label={_('Cover to cover')} time={full!} />
+                    </>
+                  ) : (
+                    <>
+                      <Time label={_('Cover to cover')} time={full!} isMain />
+                      {verdict.way === 'unsure' && (
+                        <Time label={_('With a guide')} time={guided!} />
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
               <div className='mt-auto flex flex-col gap-1.5'>
-                {verdict.way === 'skim' ? (
+                {verdict?.way === 'skim' ? (
                   <>
                     <button type='button' className={MAIN} onClick={onSkim}>
                       {_('Open the guide')}

@@ -56,9 +56,9 @@ const targetLangFor = (book: Book) => {
 const checks = new Map<string, Promise<Verdict | null>>();
 
 /**
- * Judges how a book is best read, once. Null when it was judged before with
- * nothing to say, there is no AI, or it can't tell now; then it is asked again
- * the next time the book is opened.
+ * Judges how a book is best read, once. Null when there is nothing to say of it
+ * or no AI. Rejects when it can't tell now, to be asked again the next time the
+ * book is opened.
  */
 export const checkBook = (input: Input): Promise<Verdict | null> => {
   const { envConfig, book } = input;
@@ -81,9 +81,6 @@ export const checkBook = (input: Input): Promise<Verdict | null> => {
         judged === 'nothing' ? { ...guide, isSkipped: true } : { ...guide, verdict: judged },
       );
       return judged === 'nothing' ? null : judged;
-    } catch (err) {
-      console.warn('The book was not judged', err);
-      return null;
     } finally {
       setJob(hash, null);
       checks.delete(hash);
