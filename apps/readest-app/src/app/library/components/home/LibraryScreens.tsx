@@ -8,6 +8,8 @@ import { useDailyNote } from '@/hooks/useDailyNote';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useReadingRecord } from '@/hooks/useReadingRecord';
 import { useTranslation } from '@/hooks/useTranslation';
+import { stopGuide, updateGuide } from '@/services/analysis/guideJobs';
+import { dueReviews, type DueReview } from '@/services/analysis/guides';
 import { DEFAULT_GOALS, goalOn, goalStreaks, goalWeek } from '@/services/goals/goals';
 import { listMarks } from '@/services/goals/marks';
 import { takeMoments, type Moment } from '@/services/goals/moments';
@@ -17,10 +19,12 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { Book } from '@/types/book';
 import { whenBookLanded } from '@/utils/bookFlight';
 import { takeOffToday, type Pocket } from '../../utils/shelves';
+import AddedBook from '../AddedBook';
 import CardScreen from './CardScreen';
 import HomeBar from './HomeBar';
 import Moments from './Moments';
 import ReaderCard from './ReaderCard';
+import ReviewScreen from './ReviewScreen';
 import TodayScreen from './TodayScreen';
 import TopBar, { type TopBarProps } from './TopBar';
 
@@ -138,6 +142,8 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
   const { appService, envConfig } = useEnv();
   const goals = useSettingsStore((s) => s.settings.readingGoals) ?? DEFAULT_GOALS;
   const offToday = useSettingsStore((s) => s.settings.offToday);
+  const guides = useSettingsStore((s) => s.settings.guides);
+  const [reviewed, setReviewed] = useState<{ book: Book; review: DueReview } | null>(null);
   const { record, isFresh } = useReadingRecord();
   const { note, highlights } = useDailyNote(libraryLoaded);
   const [moments, setMoments] = useState<Moment[]>([]);
@@ -145,6 +151,15 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
 
   const now = new Date();
   const today = toDateKey(now);
+  const due = useMemo(() => {
+    for (const review of dueReviews(guides ?? {}, Date.now())) {
+      const book = books.find(({ hash, deletedAt }) => hash === review.hash && !deletedAt);
+      if (book) return { book, review };
+    }
+    return undefined;
+    // Another day brings others.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guides, books, today]);
   const streaks = useMemo(() => goalStreaks(daily, goals), [daily, goals, today]);
   const finished = useMemo(
     () =>
@@ -212,11 +227,19 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
               streaks={streaks}
               note={note}
               offToday={offToday}
+              guides={guides}
+              review={due && { ...due.review, title: due.book.title }}
               onOpenBook={onOpenBook}
               onShowDetails={onShowDetails}
               onTakeOff={(book) =>
                 void saveSysSettings(envConfig, 'offToday', takeOffToday(offToday ?? {}, book))
               }
+              onWay={(book, way) => {
+                if (way === 'read') stopGuide(book.hash);
+                void updateGuide(envConfig, book.hash, (guide) => ({ ...guide, way }));
+                if (way === 'skim') onOpenBook(book);
+              }}
+              onReview={() => due && setReviewed(due)}
               onOpenPocket={onOpenPocket}
               onOpenCard={() => changeTab('card')}
             />
@@ -253,6 +276,8 @@ const LibraryScreens: React.FC<LibraryScreensProps> = ({
         }}
       />
       {!hideBar && <ScreensBar isShelfOnly={isShelfOnly} onTab={changeTab} />}
+      {reviewed && <ReviewScreen {...reviewed} onClose={() => setReviewed(null)} />}
+      <AddedBook onOpen={onOpenBook} />
       {moments.length > 0 && (
         <Moments
           moments={moments}

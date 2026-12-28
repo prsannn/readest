@@ -49,10 +49,14 @@ describe('TodayScreen', () => {
     onOpenPocket: vi.fn(),
     onOpenCard: vi.fn(),
     onTakeOff: vi.fn(),
+    onWay: vi.fn(),
+    onReview: vi.fn(),
   };
   const show = (
     note: React.ComponentProps<typeof TodayScreen>['note'] = null,
     offToday: Record<string, number> = {},
+    guides: React.ComponentProps<typeof TodayScreen>['guides'] = {},
+    review?: React.ComponentProps<typeof TodayScreen>['review'],
   ) =>
     render(
       <TodayScreen
@@ -64,6 +68,8 @@ describe('TodayScreen', () => {
         streaks={streaks}
         note={note}
         offToday={offToday}
+        guides={guides}
+        review={review}
       />,
     );
 
@@ -89,6 +95,27 @@ describe('TodayScreen', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /^Remove from Today/ }));
     expect(screen.queryByRole('menuitem')).toBeNull();
     await waitFor(() => expect(handlers.onTakeOff).toHaveBeenCalledWith(reading));
+  });
+
+  it('shows a skimmed book by its ideas, and lets the reader change their mind', () => {
+    show(
+      null,
+      {},
+      { r: { way: 'skim', minutes: [5, 70, 20], answers: { 0: { knew: true, at: 1 } } } },
+    );
+    expect(screen.getByText('Idea 2 of 3')).toBeTruthy();
+    expect(screen.getByText('1h 30m left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Book options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Read it in full' }));
+    expect(handlers.onWay).toHaveBeenCalledWith(reading, 'read');
+  });
+
+  it('asks about a book gone through some days ago', () => {
+    show(null, {}, {}, { hash: 'x', ideas: [1, 0], title: 'On Trade' });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Still remember\?.*2 questions.*On Trade/ }),
+    );
+    expect(handlers.onReview).toHaveBeenCalledTimes(1);
   });
 
   it('leaves out a book taken off', () => {

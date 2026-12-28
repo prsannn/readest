@@ -27,7 +27,9 @@ import { AboutWindow } from '@/components/AboutWindow';
 import ReadingStatsDialog from '@/components/stats/ReadingStatsDialog';
 import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
 import { NotesDialog } from '@/components/notes/NotesDialog';
-import AnalysisDialog from './AnalysisDialog';
+import GuideOffer from './guide/GuideOffer';
+import GuidePill from './guide/GuidePill';
+import GuideScreen from './guide/GuideScreen';
 import ArgCheckDialog from './ArgCheckDialog';
 import AskDialog from './AskDialog';
 import RecapDialog from './RecapDialog';
@@ -46,6 +48,8 @@ Z-Index Layering Guide:
      • Ensures the border stays on top of all UI elements.
 50 – Loading Progress / Toast Notifications / Dialogs / Popups
      • Includes Settings, About, Updater, KOSync dialogs and Annotation popups.
+46 – Guide to the book
+     • Covers the reader and its bars, below global dialogs.
 45 – Sidebar / Notebook (Unpinned)
      • Floats above the content but below global dialogs.
 40 – TTS Bar
@@ -183,7 +187,9 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
         <RecapDialog />
         <AskDialog />
         <ArgCheckDialog />
-        <AnalysisDialog />
+        <GuideOffer />
+        <GuidePill />
+        <GuideScreen />
         <NotesDialog
           onOpen={(book, cfi) => {
             const { bookKeys, getView } = useReaderStore.getState();

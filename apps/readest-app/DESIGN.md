@@ -1207,3 +1207,25 @@ The library's four screens (Today, Library, Notes, Card) live in
   - No `backdrop-filter` or wide `blur()` on anything that scrolls. Draw the blur once
     (`CoverGlow`, `pocket-behind`).
   - Reduced motion and e-ink stop all of it.
+
+### The guide to a book
+
+A book that argues or teaches opens at a guide (`src/app/reader/components/guide/`), a layer
+over the reader; one that is worth its whole length opens at its page. The state is in
+`guideStore` and `settings.guides`, the work in `src/services/analysis/`.
+
+- **One idea a screen.** A claim as a sentence, a picture of it, 50 to 85 words, its proof,
+  what speaks against it, the author's own pages, a question.
+- **One screen serves both ways through it.** The main button goes to the next idea, and the
+  list under it to any.
+- **Nothing the AI says of the text goes unchecked.** A quotation that is not in the book, a
+  figure with a number the book doesn't print, or a page that doesn't exist is not shown.
+  What can't be checked (the objections) is named as such.
+- **What was left out is said**, on the guide and at its end.
+- **The colours are the cover's** (`coverTint.ts`): a dark panel for the big idea and for
+  questions, one muted accent for figures and grades. Grades and progress also differ in
+  shape, for e-ink.
+- **When in doubt, read in full.** The verdict asks when it isn't sure, with reading in full
+  as the main button, and the reader can change their mind in the book's menu on Today.
+- **Reviews** come after 1, 4 and 14 days, three questions each, missed ones first. One left
+  undone stays where it is; nothing is counted against the reader.

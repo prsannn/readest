@@ -320,6 +320,21 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookKey, bookMd5]);
 
+  // The guide to the book lies over a page that doesn't turn. Each touch of it
+  // closes the page's event and opens a new one, so all of the time counts.
+  useEffect(() => {
+    const onGuideRead = (event: CustomEvent) => {
+      const { bookHash } = event.detail as { bookHash: string };
+      if (bookHash !== getBookHashFromKey(bookKey) || ttsPlayingRef.current) return;
+      speedTracker.reset();
+      void persist(coreRef.current.onIdle(nowSec()));
+      openPageAt(getBookProgress(bookKey)?.pageinfo);
+    };
+    eventDispatcher.on('guide-read', onGuideRead);
+    return () => eventDispatcher.off('guide-read', onGuideRead);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookKey, bookMd5]);
+
   // Hand the clock to TtsStatsRecorder while this book is read aloud, and take
   // it back afterwards. TTS turns pages to follow the narration, so without
   // this the same minutes would be recorded by both.

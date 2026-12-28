@@ -91,7 +91,7 @@ export const findCover = (hash: string): HTMLElement | null => {
   return best;
 };
 
-const themeNameOf = (scope: ThemeScope) => {
+export const themeNameOf = (scope: ThemeScope) => {
   const { getScopedTheme, systemIsDarkMode, ambientIsDarkMode } = useThemeStore.getState();
   const { themeMode, themeColor } = getScopedTheme(scope);
   const isDark = resolveThemeIsDarkMode(themeMode, systemIsDarkMode, ambientIsDarkMode);

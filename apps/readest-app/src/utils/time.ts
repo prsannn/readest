@@ -34,6 +34,7 @@ import 'dayjs/locale/nl';
 import 'dayjs/locale/ro';
 import 'dayjs/locale/zh-tw';
 import 'dayjs/locale/zh-cn';
+import type { TranslationFunc } from '@/hooks/useTranslation';
 
 export const initDayjs = (locale: string) => {
   dayjs.locale(locale);
@@ -105,4 +106,12 @@ export const formatCountdown = (msLeft: number): string => {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+};
+
+/** A stretch of time to read in: `45 min`, `1h 35m`, `2h`. */
+export const formatMinutes = (total: number, _: TranslationFunc): string => {
+  const hours = Math.floor(total / 60);
+  const minutes = Math.round(total % 60);
+  if (!hours) return _('{{minutes}} min', { minutes });
+  return minutes ? _('{{hours}}h {{minutes}}m', { hours, minutes }) : _('{{hours}}h', { hours });
 };

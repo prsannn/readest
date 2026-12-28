@@ -8,10 +8,19 @@ import MenuItem from '@/components/MenuItem';
 import { useEnv } from '@/context/EnvContext';
 import { useMedianPageDurationSecs } from '@/hooks/useMedianPageDurationSecs';
 import { useTranslation } from '@/hooks/useTranslation';
+import {
+  isGuideDone,
+  minutesLeft,
+  nextIdea,
+  wayOf,
+  type BookGuide,
+  type BookGuides,
+} from '@/services/analysis/guides';
 import type { Book } from '@/types/book';
 import { formatAuthors } from '@/utils/book';
 import { canMove } from '@/utils/menuMotion';
 import { getDirFromUILanguage } from '@/utils/rtl';
+import { formatMinutes } from '@/utils/time';
 import {
   formatTimeLeft,
   getDisplayedTimeRemaining,
@@ -32,15 +41,18 @@ const inStep = (index: number) =>
 
 const BookLine: React.FC<{
   book: Book;
+  guide: BookGuide | undefined;
   index: number;
   isFront: boolean;
   onMenu: (button: HTMLElement) => void;
-}> = ({ book, index, isFront, onMenu }) => {
+}> = ({ book, guide, index, isFront, onMenu }) => {
   const _ = useTranslation();
   const pace = useMedianPageDurationSecs(book.hash) ?? undefined;
   const isReading = isStarted(book);
   const share = isReading ? (getProgressPercentage(book) ?? 0) : 0;
   const minutes = isReading ? getDisplayedTimeRemaining(book, pace) : undefined;
+  // A book that is skimmed goes by its ideas, not by its pages.
+  const ideas = wayOf(guide) === 'skim' ? guide?.minutes : undefined;
   return (
     <div
       inert={!isFront}
@@ -69,30 +81,72 @@ const BookLine: React.FC<{
       <p className='text-label text-base-content/70 mt-1.5 truncate' dir='auto'>
         {formatAuthors(book.author, book.primaryLanguage)}
       </p>
-      <div className='relative mt-4' aria-hidden='true'>
-        <div className='tick-bar bg-base-content/20 eink:invisible' />
-        <div
-          className='tick-bar bg-base-content absolute start-0 top-0'
-          style={{ width: `${share}%` }}
-        />
-      </div>
-      <p className='text-label mt-2 flex justify-between'>
-        <span>{isReading ? _('{{percent}}% read', { percent: share }) : _('Not started')}</span>
-        {!!minutes && <span>{formatTimeLeft(minutes, _)}</span>}
-      </p>
+      {ideas ? (
+        <>
+          <div className='mt-4 flex gap-1.25' aria-hidden='true'>
+            {ideas.map((_minutes, i) => (
+              <span
+                key={i}
+                className={clsx(
+                  'h-2.75 flex-1',
+                  guide!.answers?.[i]
+                    ? 'bg-base-content'
+                    : 'not-eink:bg-base-content/20 eink:border eink:border-base-content',
+                )}
+              />
+            ))}
+          </div>
+          <p className='text-label mt-2 flex justify-between'>
+            <span>
+              {isGuideDone(guide!)
+                ? _('Guide finished')
+                : _('Idea {{number}} of {{total}}', {
+                    number: nextIdea(guide!) + 1,
+                    total: ideas.length,
+                  })}
+            </span>
+            {!isGuideDone(guide!) && (
+              <span>{_('{{time}} left', { time: formatMinutes(minutesLeft(guide!), _) })}</span>
+            )}
+          </p>
+        </>
+      ) : (
+        <>
+          <div className='relative mt-4' aria-hidden='true'>
+            <div className='tick-bar bg-base-content/20 eink:invisible' />
+            <div
+              className='tick-bar bg-base-content absolute start-0 top-0'
+              style={{ width: `${share}%` }}
+            />
+          </div>
+          <p className='text-label mt-2 flex justify-between'>
+            <span>{isReading ? _('{{percent}}% read', { percent: share }) : _('Not started')}</span>
+            {!!minutes && <span>{formatTimeLeft(minutes, _)}</span>}
+          </p>
+        </>
+      )}
     </div>
   );
 };
 
 interface BookCarouselProps {
   books: Book[];
+  guides?: BookGuides;
   onOpen: (book: Book) => void;
   onDetails: (book: Book) => void;
   onTakeOff: (book: Book) => void;
+  onWay: (book: Book, way: 'skim' | 'read') => void;
 }
 
 /** The books being read, side by side; the one in front can be read on. */
-const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails, onTakeOff }) => {
+const BookCarousel: React.FC<BookCarouselProps> = ({
+  books,
+  guides = {},
+  onOpen,
+  onDetails,
+  onTakeOff,
+  onWay,
+}) => {
   const _ = useTranslation();
   const { appService } = useEnv();
   const scroller = useRef<HTMLDivElement>(null);
@@ -103,6 +157,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails, o
   const lines = useRef<HTMLDivElement>(null);
   const gapAt = useRef<number | null>(null);
   const front = Math.min(index, books.length - 1);
+  const menuWay = menu && wayOf(guides[menu.book.hash]);
 
   // Negative in a right-to-left UI.
   const nearest = () =>
@@ -220,6 +275,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails, o
             <BookLine
               key={book.hash}
               book={book}
+              guide={guides[book.hash]}
               index={i}
               isFront={i === front}
               onMenu={(button) => setMenu({ book, button })}
@@ -250,6 +306,16 @@ const BookCarousel: React.FC<BookCarouselProps> = ({ books, onOpen, onDetails, o
                   onDetails(menu.book);
                 }}
               />
+              {guides[menu.book.hash]?.verdict?.type !== 'fiction' && (
+                <MenuItem
+                  noIcon
+                  label={menuWay === 'skim' ? _('Read it in full') : _('Skim it with a guide')}
+                  onClick={() => {
+                    setMenu(null);
+                    onWay(menu.book, menuWay === 'skim' ? 'read' : 'skim');
+                  }}
+                />
+              )}
               <MenuItem
                 noIcon
                 label={_('Remove from Today')}

@@ -2017,6 +2017,59 @@ html[data-eink='true'] .pocket-front {
   outline-offset: -3px;
 }
 
+/* The guide to a book: its cover's colours, set by `tintStyle` in coverTint.ts. */
+.guide {
+  --guide-accent: var(--guide-accent-light);
+}
+.guide[data-theme$='-dark'] {
+  --guide-accent: var(--guide-accent-dark);
+}
+.guide-panel {
+  background: var(--guide-panel);
+  color: var(--guide-paper);
+}
+.guide-paper {
+  background: var(--guide-paper);
+  color: var(--guide-panel);
+}
+.guide-accent {
+  color: var(--guide-accent);
+}
+.guide-accent-bg {
+  background: var(--guide-accent);
+}
+.guide-accent-border {
+  border-color: var(--guide-accent);
+}
+/* The first of a row of ticks on the panel. */
+.guide-tick {
+  border-color: var(--guide-accent-dark);
+}
+html[data-eink='true'] {
+  .guide-tick {
+    border-color: var(--color-base-content);
+  }
+  .guide-panel {
+    --guide-rule: var(--color-base-content);
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+  }
+  .guide-panel:not(.guide-full):not(.grow) {
+    border: 1px solid var(--color-base-content);
+  }
+  .guide-paper,
+  .guide-accent-bg {
+    background: var(--color-base-content);
+    color: var(--color-base-100);
+  }
+  .guide-accent {
+    color: var(--color-base-content);
+  }
+  .guide-accent-border {
+    border-color: var(--color-base-content);
+  }
+}
+
 /* --- Motion ---------------------------------------------------------------
    Transform and opacity only, so it runs on the compositor while the main
    thread mounts what comes next. */
@@ -2083,6 +2136,19 @@ html[data-eink='true'] .pocket-front {
     .library-screen[data-moved]:not([data-closed]) {
       animation: screen-in 240ms var(--ease-glide);
     }
+    .guide-in {
+      animation: guide-in 420ms var(--ease-glide);
+    }
+    .guide-breath {
+      animation: guide-breath 2600ms ease-in-out infinite alternate;
+    }
+    .guide-up {
+      animation: guide-up 460ms var(--ease-glide);
+    }
+    .guide-bar {
+      transform-origin: 0 50%;
+      animation: guide-bar 700ms var(--ease-glide) 120ms backwards;
+    }
     .icon-pop {
       animation: icon-pop 460ms var(--ease-spring);
     }
@@ -2098,6 +2164,28 @@ html[data-eink='true'] .pocket-front {
     .toast .alert {
       animation: toast-in 460ms var(--ease-spring);
     }
+  }
+}
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes guide-breath {
+  to {
+    opacity: 0.72;
+    transform: scale(0.965);
+  }
+}
+@keyframes guide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes guide-bar {
+  from {
+    transform: scaleX(0);
   }
 }
 @keyframes screen-in {

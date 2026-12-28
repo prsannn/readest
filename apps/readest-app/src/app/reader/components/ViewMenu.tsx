@@ -12,7 +12,6 @@ import {
   PiChatCircleText,
   PiNotebook,
 } from 'react-icons/pi';
-import { setAnalysisDialogVisible } from './AnalysisDialog';
 import { setAskDialogVisible } from './AskDialog';
 import { setRecapDialogVisible } from './RecapDialog';
 import { setNotesDialogVisible } from '@/components/notes/NotesDialog';
@@ -40,6 +39,7 @@ import {
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
+import { useGuideStore } from '@/store/guideStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookConfig, useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -162,7 +162,9 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
 
   const openAnalysis = () => {
     setIsDropdownOpen?.(false);
-    setAnalysisDialogVisible(true, bookKey);
+    useGuideStore
+      .getState()
+      .setOpen({ hash: bookKey.split('-')[0]!, from: 'reader', view: 'home' });
   };
 
   const openSettingsDialog = () => {

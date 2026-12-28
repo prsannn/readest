@@ -29,7 +29,9 @@ import { navigateToLibrary, navigateToReader } from '@/utils/nav';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
 import { listFormater, markBookDeleted } from '@/utils/book';
 import { getImportErrorMessage } from '@/services/errors';
+import { isAIAvailable } from '@/services/dictionaries/providers/contextProvider';
 import { ingestFile } from '@/services/ingestService';
+import { useGuideStore } from '@/store/guideStore';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { eventDispatcher } from '@/utils/event';
 import { transferManager } from '@/services/transferManager';
@@ -1082,6 +1084,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     }
     const failedPaths: string[] = [];
     const successfulImports: string[] = [];
+    const importedBooks: Book[] = [];
 
     // Readest's own Books/ prefix is resolved once at app init and persisted
     // in `settings.localBooksDir`. We hand it to `ingestFile` so the in-place
@@ -1201,6 +1204,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       const book = await processFile(selectedFile);
       if (book) {
         await updateBooks(envConfig, [book], { skipSave: true });
+        importedBooks.push(book);
         checkpoint.touch();
       }
     });
@@ -1228,7 +1232,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     // Surface the success toast when books were imported. In silent (auto-import)
     // mode failures are suppressed, so show success independently of them; in
     // interactive mode keep the original behaviour (only when nothing failed).
-    if (successfulImports.length > 0 && (options.silent || failedImports.length === 0)) {
+    // One book is looked at right away; several wait until they are opened.
+    const [added] = importedBooks;
+    if (added && effectiveFiles.length === 1 && !options.silent && isAIAvailable()) {
+      useGuideStore.getState().setAdded(added.hash);
+    } else if (successfulImports.length > 0 && (options.silent || failedImports.length === 0)) {
       eventDispatcher.dispatch('toast', {
         message: _('Successfully imported {{count}} book(s)', {
           count: successfulImports.length,

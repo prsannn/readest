@@ -123,6 +123,23 @@ describe('ReadingStatsTracker while TTS plays', () => {
     expect(mocks.db.recordEvents).toHaveBeenCalled();
   });
 
+  it('counts all the time spent with the guide over a page that does not turn', async () => {
+    mount();
+    await settle();
+    for (let minute = 0; minute < 5; minute++) {
+      await settle(60_000);
+      await act(async () => {
+        await eventDispatcher.dispatch('guide-read', { bookHash: 'hash1' });
+        await eventDispatcher.dispatch('guide-read', { bookHash: 'another' });
+      });
+    }
+    await settle();
+    const seconds = mocks.db.recordEvents.mock.calls
+      .flatMap(([, events]) => events as { duration: number }[])
+      .reduce((sum, { duration }) => sum + duration, 0);
+    expect(seconds).toBe(300);
+  });
+
   // A page of `words` words followed by the next page's text.
   const pageOf = (words: number) => {
     const doc = new Window().document as unknown as Document;

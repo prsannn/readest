@@ -5,6 +5,9 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { hasFileSyncMirror, useMakeBookAvailable } from '@/hooks/useMakeBookAvailable';
+import { guideOf } from '@/services/analysis/guideJobs';
+import { wayOf } from '@/services/analysis/guides';
+import { useGuideStore } from '@/store/guideStore';
 import { eventDispatcher } from '@/utils/event';
 import { navigateToReader, showReaderWindow } from '@/utils/nav';
 import { isAbsEbook, isAudiobook } from '@/utils/audiobook';
@@ -83,6 +86,11 @@ export const useOpenBook = ({ setLoading, handleBookDownload }: UseOpenBookOptio
       if (appService?.hasWindow && settings.openBookInNewWindow) {
         showReaderWindow(appService, [book.hash], queryParams);
       } else {
+        const { setOpen, setReading } = useGuideStore.getState();
+        setReading(null);
+        // A book that is skimmed opens at its guide, unless a place in it was asked for.
+        const isSkimmed = !cfi && wayOf(guideOf(book.hash)) === 'skim';
+        setOpen(isSkimmed ? { hash: book.hash, from: 'library', view: 'home' } : null);
         const isFlying = openBookFlight(book);
         const open = () => navigateToReader(router, [book.hash], queryParams);
         // The cover is on its way before the reader's mount takes the main thread.

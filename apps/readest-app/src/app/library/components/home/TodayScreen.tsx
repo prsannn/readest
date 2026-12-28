@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { goalOn, goalWeek, type GoalStreaks, type ReadingGoals } from '@/services/goals/goals';
+import type { BookGuides, DueReview } from '@/services/analysis/guides';
 import type { DailyNote } from '@/services/notes/dailyNote';
 import { toDateKey } from '@/services/statistics/readingStats';
 import type { Book } from '@/types/book';
@@ -24,9 +25,14 @@ interface TodayScreenProps extends TopBarProps {
   streaks: GoalStreaks;
   note: DailyNote | null;
   offToday?: OffToday;
+  guides?: BookGuides;
+  /** The questions that come back today, and one of them. */
+  review?: DueReview & { title: string };
   onOpenBook: (book: Book, cfi?: string) => void;
   onShowDetails: (book: Book) => void;
   onTakeOff: (book: Book) => void;
+  onWay: (book: Book, way: 'skim' | 'read') => void;
+  onReview: () => void;
   onOpenPocket: (pocket: Pocket) => void;
   onOpenCard: () => void;
 }
@@ -39,9 +45,13 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
   streaks,
   note,
   offToday,
+  guides,
+  review,
   onOpenBook,
   onShowDetails,
   onTakeOff,
+  onWay,
+  onReview,
   onOpenPocket,
   onOpenCard,
   ...topBar
@@ -70,12 +80,29 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
         <h1 className='text-display relative z-1 px-5 pe-12 pt-2 text-[2.5rem]'>
           {headlineFor({ secondsToday, goal, streak: streaks.current }, _)}
         </h1>
+        {review && (
+          <button
+            type='button'
+            className='press bg-base-100 eink-bordered relative z-1 mx-3 mt-6 block w-[calc(100%-1.5rem)] rounded-[22px] p-5 text-start'
+            onClick={onReview}
+          >
+            <span className='text-label flex justify-between gap-3'>
+              <span>{_('Still remember?')}</span>
+              <span>{_('{{count}} questions', { count: review.ideas.length })}</span>
+            </span>
+            <span className='text-display mt-3 block text-[1.5625rem]' dir='auto'>
+              {review.title}
+            </span>
+          </button>
+        )}
         {toContinue.length > 0 && (
           <BookCarousel
             books={toContinue}
+            guides={guides}
             onOpen={(book) => onOpenBook(book)}
             onDetails={onShowDetails}
             onTakeOff={onTakeOff}
+            onWay={onWay}
           />
         )}
         <section className='px-5 pt-8'>

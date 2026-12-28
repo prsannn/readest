@@ -58,6 +58,9 @@ vi.mock('@/components/UpdaterWindow', () => ({ UpdaterWindow: () => null }));
 vi.mock('@/components/Toast', () => ({ Toast: () => null }));
 vi.mock('@/app/reader/components/ProofreadRules', () => ({ ProofreadRulesManager: () => null }));
 vi.mock('@/app/reader/components/ReaderContent', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/guide/GuideOffer', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/guide/GuidePill', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/guide/GuideScreen', () => ({ default: () => null }));
 
 import Reader from '@/app/reader/components/Reader';
 
