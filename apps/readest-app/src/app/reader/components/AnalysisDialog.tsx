@@ -17,6 +17,7 @@ import {
   type Support,
 } from '@/services/analysis/analysis';
 import { getAITranslator } from '@/services/dictionaries/providers/contextProvider';
+import AnalysisDiagram, { hasDiagram } from './AnalysisDiagram';
 import { resolveTargetLang } from '@/services/translators/utils';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
@@ -160,6 +161,12 @@ export const AnalysisDialog: React.FC = () => {
   };
 
   const isPDF = useBookDataStore.getState().getBookData(bookKey)?.book?.format === 'PDF';
+  const goTo = (at: number) => {
+    const mark = saved?.marks[at - 1];
+    if (!mark) return;
+    show(false);
+    void useReaderStore.getState().getView(bookKey)?.goTo(mark.cfi);
+  };
   const place = (at?: number) => {
     const mark = at && saved?.marks[at - 1];
     if (!mark) return null;
@@ -167,10 +174,7 @@ export const AnalysisDialog: React.FC = () => {
       <button
         type='button'
         className='btn btn-xs btn-ghost eink-bordered border-base-content/30 border'
-        onClick={() => {
-          show(false);
-          void useReaderStore.getState().getView(bookKey)?.goTo(mark.cfi);
-        }}
+        onClick={() => goTo(at)}
       >
         {isPDF
           ? _('Go to page {{page}}', { page: mark.section + 1 })
@@ -240,8 +244,18 @@ export const AnalysisDialog: React.FC = () => {
       <>
         <Section title={types[result.type]}>
           <p className='text-sm opacity-75'>{result.typeReason}</p>
-          <p>{result.core}</p>
+          {/* The claim tree starts with it. */}
+          {(result.type !== 'argument' || !hasDiagram(result)) && <p>{result.core}</p>}
         </Section>
+        {hasDiagram(result) ? (
+          <Section title={_('At a glance')}>
+            <AnalysisDiagram result={result} supports={supports} onGo={goTo} />
+          </Section>
+        ) : (
+          <p className='text-sm opacity-75'>
+            {_('This report was made before diagrams. Analyse again to get one.')}
+          </p>
+        )}
         <Section title={maps[result.type]}>
           {result.map.map((item) => (
             <div key={item.title} className='flex flex-col gap-1'>
@@ -309,8 +323,18 @@ export const AnalysisDialog: React.FC = () => {
         {result.questions.length > 0 && (
           <Section title={_('Test yourself')}>
             <ol className='list-decimal space-y-2 ps-5'>
-              {result.questions.map((question) => (
-                <li key={question}>{question}</li>
+              {result.questions.map(({ question, answer }) => (
+                <li key={question}>
+                  {question}
+                  {answer && (
+                    <details className='mt-1'>
+                      <summary className='cursor-pointer text-sm underline'>
+                        {_('Show an answer')}
+                      </summary>
+                      <p className='mt-1 text-sm opacity-75'>{answer}</p>
+                    </details>
+                  )}
+                </li>
               ))}
             </ol>
           </Section>

@@ -62,12 +62,21 @@ const saved: SavedAnalysis = {
     type: 'argument',
     typeReason: 'It defends one thesis.',
     core: 'Religion began with death.',
-    map: [{ title: 'Burial implies belief', detail: 'Graves.', support: 'weak', at: 2 }],
+    map: [
+      {
+        title: 'Burial implies belief',
+        detail: 'Graves.',
+        support: 'weak',
+        at: 2,
+        label: 'Burial',
+        note: 'Tools in graves',
+      },
+    ],
     weakest: { text: 'Burial is read as belief.', at: 2 },
     chapters: [{ title: 'One', at: 1, point: 'The start.', rating: 'must', reason: 'Dense.' }],
     mustRead: [{ from: 2, to: 2, why: 'The core case.' }],
     objections: ['Goods may show status.'],
-    questions: ['Why?'],
+    questions: [{ question: 'Why?', answer: 'Because of graves.' }],
   },
   marks: [
     { cfi: 'cfi-1', start: 0, section: 0 },
@@ -182,5 +191,21 @@ describe('AnalysisDialog', () => {
     expect(cancelMock).toHaveBeenCalled();
     await act(async () => fail(new DOMException('Cancelled', 'AbortError')));
     expect(screen.getByRole('button', { name: 'Analyse this book' })).toBeTruthy();
+  });
+
+  it('draws the diagram, and says how to get one for an older report', async () => {
+    loadMock.mockResolvedValue(saved);
+    await open();
+    await waitFor(() => screen.getByText('Tools in graves'));
+    expect(screen.getByText('Because of graves.')).toBeTruthy();
+    await act(async () => screen.getByText('Tools in graves').click());
+    expect(goToMock).toHaveBeenCalledWith('cfi-2');
+    cleanup();
+    const [{ label: _label, note: _note, ...old }] = saved.result.map as [
+      (typeof saved.result.map)[0],
+    ];
+    loadMock.mockResolvedValue({ ...saved, result: { ...saved.result, map: [old] } });
+    await open();
+    await waitFor(() => screen.getByText(/made before diagrams/));
   });
 });

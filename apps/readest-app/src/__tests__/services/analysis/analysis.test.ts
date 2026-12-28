@@ -251,3 +251,52 @@ describe('analysisToText', () => {
     }
   });
 });
+
+describe('what the diagrams need', () => {
+  const reply = (extra: object) =>
+    parseAnalysis(JSON.stringify({ type: 'explanation', core: 'c', ...extra }), 4);
+
+  it('points links and the weakest claim at items by number, after dropping empty ones', async () => {
+    const result = (await reply({
+      map: [{ title: 'A', label: 'a', note: 'n' }, { detail: 'no title' }, { title: 'C' }],
+      links: [
+        { from: 1, to: 3, label: 'feeds' },
+        { from: 1, to: 2, label: 'dropped item' },
+        { from: 3, to: 3, label: 'itself' },
+        { from: 1, to: 9, label: 'no such item' },
+      ],
+      weakest: { text: 'w', item: 3 },
+    }))!;
+    expect(result.map.map((m) => m.title)).toEqual(['A', 'C']);
+    expect(result.map[0]).toMatchObject({ label: 'a', note: 'n' });
+    expect(result.links).toEqual([{ from: 0, to: 1, label: 'feeds' }]);
+    expect(result.weakest?.item).toBe(1);
+  });
+
+  it('keeps a choice only when it had ways open and one was taken', async () => {
+    const option = (text: string, chosen = false) => ({ text, chosen });
+    const result = (await reply({
+      map: [
+        { title: 'A', when: '1517', options: [option('go', true), option('stay')] },
+        { title: 'B', options: [option('go', true)] },
+        { title: 'C', options: [option('go'), option('stay')] },
+      ],
+    }))!;
+    expect(result.map.map((m) => m.options?.length)).toEqual([2, undefined, undefined]);
+    expect(result.map[0]!.when).toBe('1517');
+  });
+
+  it('reads questions with answers, and reports saved without them', async () => {
+    const result = (await reply({
+      map: [{ title: 'A' }],
+      questions: ['Old?', { question: 'New?', answer: 'Yes.' }, { answer: 'lost' }],
+    }))!;
+    expect(result.questions).toEqual([
+      { question: 'Old?', answer: '' },
+      { question: 'New?', answer: 'Yes.' },
+    ]);
+    files.set('old/analysis.json', JSON.stringify({ result: { ...raw }, marks, chars: 1 }));
+    const old = await loadAnalysis(appService, { hash: 'old' } as Book);
+    expect(old!.result.questions).toEqual([{ question: 'Why?', answer: '' }]);
+  });
+});

@@ -58,17 +58,36 @@ export type BookType = (typeof TYPES)[number];
 export type Support = (typeof SUPPORTS)[number];
 export type Rating = (typeof RATINGS)[number];
 
+/** One of the claims, ideas, rules or turning points a book is made of. */
+export interface MapItem {
+  title: string;
+  detail: string;
+  support?: Support;
+  at?: number;
+  /** What the diagram shows; reports made before it had one lack these. */
+  label?: string;
+  /** By type: the main evidence, the idea in short, when to apply it, or what it led to. */
+  note?: string;
+  /** When a turning point happened. */
+  when?: string;
+  /** What could have been done at a turning point. */
+  options?: { text: string; chosen: boolean }[];
+}
+
 /** `at`, `from` and `to` are the numbers of marks, counted from 1. */
 export interface AnalysisResult {
   type: BookType;
   typeReason: string;
   core: string;
-  map: { title: string; detail: string; support?: Support; at?: number }[];
-  weakest?: { text: string; at?: number };
+  map: MapItem[];
+  /** How the ideas of an explanation connect, by their place in `map`. */
+  links?: { from: number; to: number; label: string }[];
+  /** `item` is the place in `map` of the item it is about. */
+  weakest?: { text: string; at?: number; item?: number };
   chapters: { title: string; at?: number; point: string; rating: Rating; reason: string }[];
   mustRead: { from: number; to: number; why: string }[];
   objections: string[];
-  questions: string[];
+  questions: { question: string; answer: string }[];
 }
 
 export interface SavedAnalysis {
@@ -98,11 +117,14 @@ Otherwise read all of it and reply with one JSON object with these fields:
 - "type" and "typeReason": the reason in one sentence.
 - "core": the heart of the book in at most 3 sentences.
 - "map": 4 to 8 items, each {"title", "detail", "support", "at"}. By type: argument, the core claims the thesis rests on, with the evidence given and what must be true for each to hold; explanation, the core models, each with why it works and where it breaks; practical, the rules, each with when it applies, when it does not and its cost; narrative, the key turning points, each with who decided, why, and whether the book shows the cause or only assumes it with hindsight. "detail" is at most 60 words. "support" is "strong" for sourced data or research, "mixed", or "weak" for anecdote or assertion.
-- "weakest": {"text", "at"}: the one claim the book most depends on that is least supported, and why.
+  Each item also has two short fields for a diagram: "label", a name of at most 5 words, and "note", at most 14 words. The note is, for argument, the main evidence given; for explanation, the idea in plain words; for practical, the situation in which the rule applies, written to follow the word "if"; for narrative, what it led to.
+  For narrative, put the items in the order they happened, and add "when", the date or period as the book gives it, and, only where the book says what else could have been done, "options", 2 or 3 of {"text", "chosen"}, each at most 8 words, with "chosen" true for what was done.
+- "links": only for explanation, how the items connect: up to 10 of {"from", "to", "label"}, where "from" and "to" are the numbers of two items in "map", counted from 1, and "label" says in at most 5 words what the first does to the second.
+- "weakest": {"text", "at", "item"}: the one claim the book most depends on that is least supported, and why. "item" is its number in "map".
 - "chapters": every chapter in order, each {"title", "at", "point", "rating", "reason"}. "point" is its main point in at most 25 words. "rating" is "must", "worth", "skim" or "skip", and "reason" says why in at most 12 words. Most books repeat themselves, so be strict with "must".
 - "mustRead": 3 to 8 passages, each {"from", "to", "why"}, that lose their essence when shortened: a case built step by step, the main evidence for a contested claim, a pivotal decision told in detail, the definition of a key term. Together they are at most a fifth of the book. "from" and "to" are the first and last marks.
 - "objections": 2 to 4 of the strongest objections an informed critic would raise. Use general knowledge, but never invent a source, study, figure or critic, and name none you are not certain of.
-- "questions": 3 to 5 questions that test whether the reader can explain and defend the ideas without notes.
+- "questions": 3 to 5 of {"question", "answer"} that test whether the reader can explain and defend the ideas without notes. "answer" is a good answer in at most 50 words.
 Be blunt about weak evidence and padding. Paraphrase: a quotation is rare and under 15 words. Never invent a claim, a chapter or a place.
 Write the text in ${targetLang}, but keep the field names and the fixed values in English. Plain text in every field: no markdown.`;
 
@@ -155,6 +177,16 @@ const place = (value: unknown, count: number): number | undefined => {
   return number >= 1 && number <= count ? number : undefined;
 };
 
+/** Reports made before there were answers hold the questions alone. */
+const toQuestions = (value: unknown): AnalysisResult['questions'] =>
+  (Array.isArray(value) ? value : [])
+    .map((item) =>
+      typeof item === 'string'
+        ? { question: item.trim(), answer: '' }
+        : { question: text(item?.question), answer: text(item?.answer) },
+    )
+    .filter(({ question }) => question);
+
 /** Reads the AI's reply, given how many marks there were; null when it holds no usable analysis. */
 export const parseAnalysis = async (
   reply: string,
@@ -170,21 +202,50 @@ export const parseAnalysis = async (
   const type = oneOf(TYPES, raw['type']);
   if (!type) return null;
 
+  // Items are pointed to by the number the AI gave them, before any is dropped.
+  const items = list(raw['map']);
+  const kept = items.filter((item) => text(item['title']));
+  const itemAt = (value: unknown) => {
+    const number = place(value, items.length);
+    const index = number ? kept.indexOf(items[number - 1]!) : -1;
+    return index >= 0 ? index : undefined;
+  };
+
   const weakest = (raw['weakest'] ?? {}) as Record<string, unknown>;
   const result: AnalysisResult = {
     type,
     typeReason: text(raw['typeReason']),
     core: text(raw['core']),
-    map: list(raw['map'])
-      .map((item) => ({
+    map: kept.map((item) => {
+      const options = list(item['options'])
+        .map((option) => ({ text: text(option['text']), chosen: option['chosen'] === true }))
+        .filter((option) => option.text);
+      return {
         title: text(item['title']),
         detail: text(item['detail']),
         support: oneOf(SUPPORTS, item['support']),
         at: place(item['at'], count),
-      }))
-      .filter((item) => item.title),
+        label: text(item['label']) || undefined,
+        note: text(item['note']) || undefined,
+        when: text(item['when']) || undefined,
+        // One way open is no choice, and one not known to be taken tells nothing.
+        options:
+          options.length > 1 && options.some((option) => option.chosen) ? options : undefined,
+      };
+    }),
+    links: list(raw['links']).flatMap((link) => {
+      const from = itemAt(link['from']);
+      const to = itemAt(link['to']);
+      return from === undefined || to === undefined || from === to
+        ? []
+        : [{ from, to, label: text(link['label']) }];
+    }),
     weakest: text(weakest['text'])
-      ? { text: text(weakest['text']), at: place(weakest['at'], count) }
+      ? {
+          text: text(weakest['text']),
+          at: place(weakest['at'], count),
+          item: itemAt(weakest['item']),
+        }
       : undefined,
     chapters: list(raw['chapters'])
       .map((item) => ({
@@ -202,7 +263,7 @@ export const parseAnalysis = async (
       return [{ from: Math.min(from, to), to: Math.max(from, to), why: text(item['why']) }];
     }),
     objections: texts(raw['objections']),
-    questions: texts(raw['questions']),
+    questions: toQuestions(raw['questions']),
   };
   if (isUnsuited(result)) return result;
   return result.core && result.map.length ? result : null;
@@ -252,7 +313,9 @@ export const analysisToText = ({ result, marks, chars }: SavedAnalysis): string 
     ),
     block(
       'QUESTIONS',
-      result.questions.map((q, i) => `${i + 1}. ${q}`),
+      result.questions.map(
+        ({ question, answer }, i) => `${i + 1}. ${question}${answer ? `\n   ${answer}` : ''}`,
+      ),
     ),
   ]
     .filter(Boolean)
@@ -269,7 +332,9 @@ export const loadAnalysis = async (
   const path = getAnalysisFilename(book);
   try {
     if (!(await appService.exists(path, 'Books'))) return null;
-    return JSON.parse((await appService.readFile(path, 'Books', 'text')) as string);
+    const saved = JSON.parse((await appService.readFile(path, 'Books', 'text')) as string);
+    const { result } = saved as SavedAnalysis;
+    return { ...saved, result: { ...result, questions: toQuestions(result.questions) } };
   } catch (err) {
     console.warn('Unreadable book analysis', err);
     return null;
