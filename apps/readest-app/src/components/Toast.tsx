@@ -33,11 +33,12 @@ export const Toast = () => {
     error: 'toast-error toast-top sm:toast-end toast-center',
   };
 
-  const alertClassMap = {
-    info: 'alert-primary border-base-300',
-    success: 'alert-success not-eink:from-green-500 not-eink:to-emerald-500',
-    warning: 'alert-warning not-eink:from-amber-500 not-eink:to-orange-500',
-    error: 'alert-error not-eink:from-red-500 not-eink:to-rose-500',
+  // One plain banner for every type: the icon alone carries the colour.
+  const iconClassMap = {
+    info: '',
+    success: 'not-eink:text-success',
+    warning: 'not-eink:text-warning',
+    error: 'not-eink:text-error',
   };
 
   const iconMap = {
@@ -155,14 +156,12 @@ export const Toast = () => {
           className={clsx(
             'alert flex items-center gap-3 shadow-2xl backdrop-blur-xs',
             'min-h-0 rounded-2xl px-5 py-4',
-            'not-eink:bg-linear-to-r border-0',
-            alertClassMap[toastType],
+            'not-eink:bg-base-content not-eink:text-base-100 border-0',
             'eink:bg-base-100 eink:border eink:border-base-content',
-            toastType !== 'info' && 'text-white',
           )}
         >
           {/* Icon */}
-          <div className='shrink-0'>{iconMap[toastType]}</div>
+          <div className={clsx('shrink-0', iconClassMap[toastType])}>{iconMap[toastType]}</div>
 
           {/* Message */}
           <span
@@ -188,9 +187,7 @@ export const Toast = () => {
             onClick={handleDismiss}
             className={clsx(
               'shrink-0 rounded-lg p-1 transition-colors',
-              toastType === 'info'
-                ? 'hover:bg-base-300 hidden'
-                : 'hover:bg-white/20 active:bg-white/30',
+              toastType === 'info' ? 'hidden' : 'hover:bg-base-100/20 active:bg-base-100/30',
             )}
             aria-label='Dismiss'
           >

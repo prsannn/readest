@@ -398,7 +398,7 @@ describe('themeStore', () => {
     test('sets data-theme attribute when localStorage has themeMode and themeColor', () => {
       localStorage.setItem('themeMode', 'dark');
       localStorage.setItem('themeColor', 'sepia');
-      loadDataTheme();
+      loadDataTheme('reader');
       expect(document.documentElement.getAttribute('data-theme')).toBe('sepia-dark');
     });
 
@@ -406,22 +406,30 @@ describe('themeStore', () => {
       localStorage.setItem('themeMode', 'auto');
       localStorage.setItem('themeColor', 'default');
       // jsdom matchMedia mock returns matches: false by default (from vitest.setup.ts)
-      loadDataTheme();
+      loadDataTheme('reader');
       expect(document.documentElement.getAttribute('data-theme')).toBe('default-light');
     });
 
-    test('does nothing when themeMode is not in localStorage', () => {
-      localStorage.setItem('themeColor', 'default');
-      document.documentElement.removeAttribute('data-theme');
-      loadDataTheme();
-      expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+    test('gives the library its own look until one is picked for it', () => {
+      localStorage.setItem('themeMode', 'light');
+      localStorage.setItem('themeColor', 'sepia');
+      loadDataTheme('library');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('ink-dark');
+      localStorage.setItem('libraryThemeMode', 'light');
+      loadDataTheme('library');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('ink-light');
     });
 
-    test('does nothing when themeColor is not in localStorage', () => {
-      localStorage.setItem('themeMode', 'dark');
-      document.documentElement.removeAttribute('data-theme');
-      loadDataTheme();
-      expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+    test('lets the library follow the reader on an e-ink device', () => {
+      window.__READEST_IS_EINK = true;
+      try {
+        localStorage.setItem('themeMode', 'light');
+        localStorage.setItem('themeColor', 'contrast');
+        loadDataTheme('library');
+        expect(document.documentElement.getAttribute('data-theme')).toBe('contrast-light');
+      } finally {
+        delete window.__READEST_IS_EINK;
+      }
     });
   });
 

@@ -226,9 +226,9 @@ const BookItem: React.FC<BookItemProps> = ({
               title={book.title}
               dir='auto'
               className={clsx(
-                'overflow-hidden text-ellipsis font-semibold [text-align:-webkit-match-parent] [text-align:match-parent]',
-                mode === 'grid' && 'block whitespace-nowrap text-xs',
-                mode === 'list' && 'text-base max-sm:[overflow-wrap:anywhere] sm:line-clamp-1',
+                'overflow-hidden text-ellipsis text-display [text-align:-webkit-match-parent] [text-align:match-parent]',
+                mode === 'grid' && 'block whitespace-nowrap text-[0.9375rem] leading-snug!',
+                mode === 'list' && 'text-xl max-sm:[overflow-wrap:anywhere] sm:line-clamp-1',
               )}
             >
               {book.title}
@@ -261,7 +261,7 @@ const BookItem: React.FC<BookItemProps> = ({
           >
             {isAbsBook && book.readingStatus !== 'finished' ? (
               <div
-                className='text-neutral-content/70 flex min-w-0 justify-between text-xs'
+                className='text-label text-neutral-content/80 flex min-w-0 justify-between'
                 role='status'
               >
                 <span className='truncate tabular-nums'>
@@ -348,7 +348,8 @@ const BookItem: React.FC<BookItemProps> = ({
                   // would render forever and Upload would always fail.
                   !isFeedBook(book) &&
                   !isAudiobook(book) &&
-                  (!book.uploadedAt || (book.uploadedAt && !book.downloadedAt)) && (
+                  // Signed out, an upload badge on every book would only ask to sign in.
+                  (book.uploadedAt ? !book.downloadedAt : !!user) && (
                     <button
                       aria-label={!book.uploadedAt ? _('Upload Book') : _('Download Book')}
                       className='show-cloud-button -m-2 p-2'

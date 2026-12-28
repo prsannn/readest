@@ -99,7 +99,10 @@ export interface ContentSearchRequest {
 }
 
 interface BookshelfProps {
+  /** The whole library: an import saves this list, so never pass a part of it. */
   libraryBooks: Book[];
+  /** Which books to show; all of them without it. */
+  isShown?: (book: Book) => boolean;
   isSelectMode: boolean;
   isSelectAll: boolean;
   isSelectNone: boolean;
@@ -128,6 +131,7 @@ const DEFAULT_FOOTER_HEIGHT = 34;
 
 const Bookshelf: React.FC<BookshelfProps> = ({
   libraryBooks,
+  isShown,
   isSelectMode,
   isSelectAll,
   isSelectNone,
@@ -307,9 +311,12 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   // re-filtering and re-sorting every shelf.
   const absServers = useABSServerStore((state) => state.servers);
   const visibleBooks = useMemo(
-    () => libraryBooks.filter((book) => !book.deletedAt && !isAbsBookOrphaned(book)),
+    () =>
+      libraryBooks.filter(
+        (book) => !book.deletedAt && !isAbsBookOrphaned(book) && (!isShown || isShown(book)),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [libraryBooks, absServers, settings.absServers],
+    [libraryBooks, isShown, absServers, settings.absServers],
   );
 
   const filteredBooks = useMemo(() => {

@@ -157,6 +157,37 @@ export const themes = [
     },
   },
   {
+    // The library's own theme: near-black, so the covers bring the colour. Its
+    // window (base-200) is darker than its cards, the other way round from the
+    // generated palettes, hence the palettes in full.
+    name: 'ink',
+    label: _('Ink'),
+    colors: {
+      light: {
+        'base-100': '#ffffff',
+        'base-200': '#f3f1ed',
+        'base-300': '#e2dfd8',
+        'base-content': '#1b1a17',
+        neutral: '#d5d2ca',
+        'neutral-content': '#4f4d47',
+        primary: '#4034a8',
+        secondary: '#6d62cc',
+        accent: '#7a34a8',
+      },
+      dark: {
+        'base-100': '#18181a',
+        'base-200': '#0c0c0d',
+        'base-300': '#2a2a2d',
+        'base-content': '#f3f1ec',
+        neutral: '#3a3a3e',
+        'neutral-content': '#bdbab2',
+        primary: '#a79cff',
+        secondary: '#7d72d9',
+        accent: '#d09cff',
+      },
+    },
+  },
+  {
     name: 'gray',
     label: _('Gray'),
     colors: {
@@ -241,6 +272,13 @@ export const themes = [
 // The reader theme until one is picked: Contrast on e-ink devices.
 export const getDefaultThemeColor = () =>
   typeof window !== 'undefined' && window.__READEST_IS_EINK ? 'contrast' : 'default';
+
+// The library until one is picked: its own dark look. An e-ink device, where
+// near-black smears, follows the reader.
+export const getDefaultLibraryTheme = (): { mode: ThemeMode; color: string } | null =>
+  typeof window !== 'undefined' && !window.__READEST_IS_EINK
+    ? { mode: 'dark', color: 'ink' }
+    : null;
 
 const themeBlock = (name: string, palette: Palette, scheme: ColorScheme): string => {
   const declarations = Object.entries(themeVariables(palette, scheme))

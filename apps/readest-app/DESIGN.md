@@ -48,6 +48,12 @@ What's Readest-specific:
 
 ---
 
+**The library is the exception.** This fork's library (`/library`) has a look of its
+own, meant to be pleasant to come back to. See "The library" at the end; the reader,
+Settings and every dialog keep the rules below.
+
+---
+
 ### 2. Principles
 
 The seven rules. When in doubt, work backward from these.
@@ -1166,3 +1172,27 @@ Cross-references that must stay in sync:
 - `src/styles/themes.ts` Palette type → §3 token table.
 
 If you change a rule here, search for the cross-reference and update both.
+
+---
+
+### The library
+
+The library's four screens (Today, Library, Notes, Card) live in
+`src/app/library/components/home/`. What holds them together:
+
+- **Two faces.** `text-display` (Newsreader, light) for titles, book names and quoted
+  text; `text-label` (Geist Mono, small capitals by `text-transform`) for counts, dates
+  and buttons. Inter stays for sentences and controls. Scripts neither face covers fall
+  back to the system's.
+- **Near-black, coloured by the covers.** The Ink theme is the library's default, set
+  apart from the reader's theme. Its window (`base-200`) is darker than its cards. The
+  glow on Today is the cover in front, blurred. No accent colour on controls: the open
+  tab, filter and main action are `base-content`.
+- **The reader's card** is paper (`--card-paper`) with violet ink (`--card-ink`) in every
+  theme, and those two colours appear nowhere else but on marks.
+- **What is earned shows on the way back.** `Moments` runs when the library opens after a
+  book, never over a page being read, and each thing once.
+- **Kind to a missed day.** A streak forgives one missed day a week, shown as "Rest".
+  Nothing is taken away, counted down or shown to others.
+- **Motion** is only the stamp coming down and lines fading in; both stop under reduced
+  motion and e-ink. On e-ink the blur, shadow and glow go and borders take over.

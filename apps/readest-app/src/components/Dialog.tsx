@@ -520,7 +520,9 @@ const Dialog: React.FC<DialogProps> = ({
                 <MdArrowBackIosNew size={iconSize22} className='rtl:-scale-x-100' />
               </button>
               <div className='z-15 pointer-events-none absolute inset-0 flex h-11 items-center justify-center'>
-                <span className='line-clamp-1 text-center font-bold'>{title ?? ''}</span>
+                <span className='text-display line-clamp-1 text-center text-xl leading-snug!'>
+                  {title ?? ''}
+                </span>
               </div>
               <button
                 aria-label={_('Close')}

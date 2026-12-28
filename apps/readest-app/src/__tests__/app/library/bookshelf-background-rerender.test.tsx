@@ -185,3 +185,11 @@ describe('bookshelf during background work (#8489)', () => {
     expect(screen.getByTestId('card-4').getAttribute('data-progress')).toBe('');
   });
 });
+
+describe('a shelf narrowed to some of the books', () => {
+  it('shows only those, from the whole library it was given', () => {
+    render(<Bookshelf {...props} isShown={(book) => book.hash === '3'} />);
+    expect(screen.queryByTestId('card-3')).toBeTruthy();
+    expect(screen.queryByTestId('card-4')).toBeNull();
+  });
+});

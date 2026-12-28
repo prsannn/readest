@@ -24,9 +24,7 @@ const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({ onImport }) => {
     <div className='hero-content text-neutral-content text-center'>
       <div className='flex max-w-md flex-col items-center'>
         <PiBooks aria-hidden className='text-base-content/60 mb-10 size-16' />
-        <h1 className='mb-5 text-balance text-4xl font-semibold leading-tight tracking-tight'>
-          {_('Start your library')}
-        </h1>
+        <h1 className='text-display text-base-content mb-5 text-5xl'>{_('Start your library')}</h1>
         <p className='text-base-content/70 mb-12 text-pretty text-base leading-relaxed'>
           {isMobile
             ? _('Pick a book from your device to add it to your library.')

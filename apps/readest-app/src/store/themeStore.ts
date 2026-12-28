@@ -18,6 +18,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   CustomTheme,
   customThemeToTheme,
+  getDefaultLibraryTheme,
   getDefaultThemeColor,
   Palette,
   ThemeMode,
@@ -152,14 +153,15 @@ const getInitialLibraryThemeMode = (): ThemeMode | null => {
     const stored = localStorage.getItem(LIBRARY_THEME_MODE_KEY);
     if (isValidThemeMode(stored)) return stored;
   }
-  return null;
+  return getDefaultLibraryTheme()?.mode ?? null;
 };
 
 const getInitialLibraryThemeColor = (): string | null => {
   if (typeof window !== 'undefined' && localStorage) {
-    return localStorage.getItem(LIBRARY_THEME_COLOR_KEY) || null;
+    const stored = localStorage.getItem(LIBRARY_THEME_COLOR_KEY);
+    if (stored) return stored;
   }
-  return null;
+  return getDefaultLibraryTheme()?.color ?? null;
 };
 
 const getInitialAmbientIsDarkMode = (systemIsDarkMode: boolean): boolean => {
@@ -431,8 +433,8 @@ export const useThemeStore = create<ThemeState>((set, get) => {
         {
           readerThemeMode: 'auto',
           readerThemeColor: 'default',
-          libraryThemeMode: null,
-          libraryThemeColor: null,
+          libraryThemeMode: getInitialLibraryThemeMode(),
+          libraryThemeColor: getInitialLibraryThemeColor(),
         },
         true,
       );

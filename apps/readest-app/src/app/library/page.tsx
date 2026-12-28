@@ -151,6 +151,10 @@ import DropIndicator from '@/components/DropIndicator';
 import SettingsDialog from '@/components/settings/SettingsDialog';
 import ModalPortal from '@/components/ModalPortal';
 import TransferQueuePanel from './components/TransferQueuePanel';
+import LibraryHeading from './components/home/LibraryHeading';
+import LibraryScreens from './components/home/LibraryScreens';
+import { filtersFor, isOnShelf, type Pocket } from './utils/shelves';
+import { useLibraryTabStore, type LibraryTab } from '@/store/libraryTabStore';
 
 /** Skip tiny non-book artifacts during folder auto-scan (matches the manual import dialog default). */
 const AUTO_IMPORT_MIN_SIZE_BYTES = 20 * 1024;
@@ -525,9 +529,59 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   handleBackUpOneGroupLevelRef.current = handleBackUpOneGroupLevel;
   const triggerBackUpOneGroupLevel = useCallback(() => handleBackUpOneGroupLevelRef.current(), []);
 
+  // The library's screens. A search or an opened group is always on the shelf,
+  // and without books the shelf says how to get some.
+  const { tab, filter, setTab, setFilter } = useLibraryTabStore();
+  const hasBooks = libraryBooks.some((book) => !book.deletedAt);
+  const isNarrowed = !!(
+    searchParams?.get('q') ||
+    searchParams?.get('group') ||
+    librarySearchTarget === 'text'
+  );
+  const screen: LibraryTab = isNarrowed || !hasBooks ? 'library' : tab;
+  const shelfFilter = filtersFor(libraryBooks).includes(filter) ? filter : 'all';
+  const isShown = React.useMemo(
+    () =>
+      shelfFilter === 'all' || isNarrowed
+        ? undefined
+        : (book: Book) => isOnShelf(shelfFilter, book),
+    [shelfFilter, isNarrowed],
+  );
+
+  const openTab = (next: LibraryTab) => {
+    if (isNarrowed) {
+      const params = new URLSearchParams(window.location.search);
+      for (const name of ['q', 'search', 'mode', 'nearby', 'matchCase', 'matchDiacritics', 'shelf'])
+        params.delete(name);
+      // Empty, not removed: see handleLibraryNavigation.
+      params.set('group', '');
+      debouncedSearchUrlUpdate.cancel();
+      librarySearchTargetRef.current = 'books';
+      setLibrarySearchTarget('books');
+      pendingLibrarySearchQueryRef.current = null;
+      setLibrarySearchQuery('');
+      navigateToLibrary(router, params.toString());
+    }
+    setTab(next);
+  };
+
+  const openPocket = ({ id, name }: Pocket) => {
+    setTab('library');
+    setFilter(id.startsWith('group:') ? 'all' : (id as typeof filter));
+    if (id.startsWith('group:')) handleLibraryNavigation(getGroupId(name) || '');
+  };
+
+  const openSearch = () => {
+    setTab('library');
+    // The field is there once the shelf is.
+    requestAnimationFrame(() =>
+      pageRef.current?.querySelector<HTMLInputElement>('.search-input')?.focus(),
+    );
+  };
+
   useKeyDownActions({
-    onCancel: triggerBackUpOneGroupLevel,
-    enabled: !!appService?.isAndroidApp && !!currentGroupPath,
+    onCancel: () => (currentGroupPath ? triggerBackUpOneGroupLevel() : openTab('today')),
+    enabled: !!appService?.isAndroidApp && hasBooks && screen !== 'today',
   });
 
   useEffect(() => {
@@ -2101,151 +2155,172 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       )}
       <div className='flex min-h-0 grow'>
         <div className='flex min-h-0 min-w-0 grow flex-col'>
-          <div
-            className={clsx(
-              'top-0 z-40 w-full',
-              isWebPwa ? ['sticky', libraryBgClass] : 'relative',
-            )}
-            role='banner'
-            tabIndex={-1}
-            aria-label={_('Library Header')}
-          >
-            <LibraryHeader
-              isSelectMode={isSelectMode}
-              isSelectAll={isSelectAll}
-              onPullLibrary={pullLibrary}
-              onImportBooksFromFiles={handleImportBooksFromFiles}
-              onImportPastedText={() => setShowImportPastedText(true)}
-              onImportBooksFromDirectory={
-                appService?.canReadExternalDir ? handleImportBooksFromDirectory : undefined
-              }
-              onImportFromWebBrowser={
-                isTauriAppPlatform() ? () => setShowWebSources(true) : undefined
-              }
-              onImportBookFromNovelUrl={
-                isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
-              }
-              onOpenCatalogManager={handleShowOPDSDialog}
-              onOpenFeeds={handleShowFeeds}
-              onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
-              onSelectAll={handleSelectAll}
-              onDeselectAll={handleDeselectAll}
-              searchQuery={librarySearchQuery}
-              searchTarget={librarySearchTarget}
-              searchConfig={librarySearchConfig}
-              onSearchConfigChange={handleSearchConfigChange}
-              onSearchQueryChange={handleSearchQueryChange}
-              onSearchQueryApply={handleSearchQueryApply}
-              onSearchTargetChange={handleSearchTargetChange}
-            />
-            <progress
-              aria-label={_('Library Search Progress')}
-              aria-hidden={librarySearchProgress != null ? 'false' : 'true'}
-              className={clsx(
-                'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
-                librarySearchProgress != null ? 'opacity-100' : 'opacity-0',
-              )}
-              value={librarySearchProgress ?? 0}
-              max={100}
-            />
-            <progress
-              aria-label={_('Library Sync Progress')}
-              aria-hidden={isSyncing ? 'false' : 'true'}
-              className={clsx(
-                'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
-                isSyncing ? 'opacity-100' : 'opacity-0',
-              )}
-              value={syncProgress * 100}
-              max='100'
-            />
-          </div>
-          {currentGroupPath && (
+          {/* Hidden, not removed, beside the other screens: it keeps its place and
+             goes on taking imports and deletions. */}
+          <div className={clsx('min-h-0 grow flex-col', screen === 'library' ? 'flex' : 'hidden')}>
             <div
-              className={`transition-all duration-300 ease-in-out ${
-                currentGroupPath ? 'opacity-100' : 'max-h-0 opacity-0'
-              }`}
+              className={clsx(
+                'top-0 z-40 w-full',
+                isWebPwa ? ['sticky', libraryBgClass] : 'relative',
+              )}
+              role='banner'
+              tabIndex={-1}
+              aria-label={_('Library Header')}
             >
-              <div className='flex flex-wrap items-center gap-y-1 px-4 text-base'>
-                <button
-                  onClick={() => handleNavigateToPath(undefined)}
-                  className='hover:bg-base-300 text-base-content/85 rounded-sm px-2 py-1'
-                >
-                  {_('All')}
-                </button>
-                {getBreadcrumbs(currentGroupPath).map((crumb, index, array) => {
-                  const isLast = index === array.length - 1;
-                  return (
-                    <React.Fragment key={index}>
-                      <MdChevronRight
-                        size={iconSize}
-                        className='text-neutral-content rtl:-scale-x-100'
-                      />
-                      {isLast ? (
-                        <span className='truncate rounded-sm px-2 py-1'>{crumb.name}</span>
-                      ) : (
-                        <button
-                          onClick={() => handleNavigateToPath(crumb.path)}
-                          className='hover:bg-base-300 text-base-content/85 truncate rounded-sm px-2 py-1'
-                        >
-                          {crumb.name}
-                        </button>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          {currentVirtualGroup && (
-            <GroupHeader
-              groupBy={currentVirtualGroup.groupBy}
-              groupName={currentVirtualGroup.groupName}
-              localized={currentVirtualGroup.localized}
-            />
-          )}
-          <BookshelvesDialog />
-          {showBookshelf && (
-            <div aria-label={_('Your Bookshelf')} className='flex min-h-0 grow flex-col'>
-              <div
-                ref={containerRef}
+              <LibraryHeader
+                isSelectMode={isSelectMode}
+                isSelectAll={isSelectAll}
+                onPullLibrary={pullLibrary}
+                onImportBooksFromFiles={handleImportBooksFromFiles}
+                onImportPastedText={() => setShowImportPastedText(true)}
+                onImportBooksFromDirectory={
+                  appService?.canReadExternalDir ? handleImportBooksFromDirectory : undefined
+                }
+                onImportFromWebBrowser={
+                  isTauriAppPlatform() ? () => setShowWebSources(true) : undefined
+                }
+                onImportBookFromNovelUrl={
+                  isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
+                }
+                onOpenCatalogManager={handleShowOPDSDialog}
+                onOpenFeeds={handleShowFeeds}
+                onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
+                onSelectAll={handleSelectAll}
+                onDeselectAll={handleDeselectAll}
+                searchQuery={librarySearchQuery}
+                searchTarget={librarySearchTarget}
+                searchConfig={librarySearchConfig}
+                onSearchConfigChange={handleSearchConfigChange}
+                onSearchQueryChange={handleSearchQueryChange}
+                onSearchQueryApply={handleSearchQueryApply}
+                onSearchTargetChange={handleSearchTargetChange}
+              />
+              <progress
+                aria-label={_('Library Search Progress')}
+                aria-hidden={librarySearchProgress != null ? 'false' : 'true'}
                 className={clsx(
-                  'scroll-container drop-zone flex min-h-0 grow flex-col',
-                  isDragging && 'drag-over',
+                  'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
+                  librarySearchProgress != null ? 'opacity-100' : 'opacity-0',
                 )}
-                style={{
-                  paddingRight: `${shelfInset('right')}px`,
-                  paddingLeft: `${shelfInset('left')}px`,
-                }}
-              >
-                <DropIndicator />
-                <Bookshelf
-                  libraryBooks={libraryBooks}
-                  isSelectMode={isSelectMode}
-                  isSelectAll={isSelectAll}
-                  isSelectNone={isSelectNone}
-                  onScrollerRef={handleScrollerRef}
-                  handleImportBooks={setImportMenuAnchor}
-                  handleBookUpload={handleBookUpload}
-                  handleBookDownload={handleBookDownload}
-                  handleBookDelete={handleBookDelete('both')}
-                  handleBookPurge={handleBookDelete('purge')}
-                  handleBookDeleteLocalCopy={handleBookDelete('local')}
-                  handleSetSelectMode={handleSetSelectMode}
-                  handleShowDetailsBook={handleShowDetailsBook}
-                  handleLibraryNavigation={handleLibraryNavigation}
-                  booksTransferProgress={booksTransferProgress}
-                  handlePushLibrary={pushLibrary}
-                  onSearchContents={() => handleSearchTargetChange('text')}
-                  onSearchProgress={setLibrarySearchProgress}
-                  contentSearch={
-                    librarySearchTarget === 'text'
-                      ? { query: searchParams?.get('q') ?? '', config: librarySearchConfig }
-                      : null
-                  }
-                />
-              </div>
+                value={librarySearchProgress ?? 0}
+                max={100}
+              />
+              <progress
+                aria-label={_('Library Sync Progress')}
+                aria-hidden={isSyncing ? 'false' : 'true'}
+                className={clsx(
+                  'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
+                  isSyncing ? 'opacity-100' : 'opacity-0',
+                )}
+                value={syncProgress * 100}
+                max='100'
+              />
             </div>
-          )}
+            {currentGroupPath && (
+              <div
+                className={`transition-all duration-300 ease-in-out ${
+                  currentGroupPath ? 'opacity-100' : 'max-h-0 opacity-0'
+                }`}
+              >
+                <div className='flex flex-wrap items-center gap-y-1 px-4 text-base'>
+                  <button
+                    onClick={() => handleNavigateToPath(undefined)}
+                    className='hover:bg-base-300 text-base-content/85 rounded-sm px-2 py-1'
+                  >
+                    {_('All')}
+                  </button>
+                  {getBreadcrumbs(currentGroupPath).map((crumb, index, array) => {
+                    const isLast = index === array.length - 1;
+                    return (
+                      <React.Fragment key={index}>
+                        <MdChevronRight
+                          size={iconSize}
+                          className='text-neutral-content rtl:-scale-x-100'
+                        />
+                        {isLast ? (
+                          <span className='truncate rounded-sm px-2 py-1'>{crumb.name}</span>
+                        ) : (
+                          <button
+                            onClick={() => handleNavigateToPath(crumb.path)}
+                            className='hover:bg-base-300 text-base-content/85 truncate rounded-sm px-2 py-1'
+                          >
+                            {crumb.name}
+                          </button>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {currentVirtualGroup && (
+              <GroupHeader
+                groupBy={currentVirtualGroup.groupBy}
+                groupName={currentVirtualGroup.groupName}
+                localized={currentVirtualGroup.localized}
+              />
+            )}
+            <BookshelvesDialog />
+            {hasBooks && !isNarrowed && !currentVirtualGroup && !isSelectMode && (
+              <LibraryHeading books={libraryBooks} filter={shelfFilter} onFilter={setFilter} />
+            )}
+            {showBookshelf && (
+              <div aria-label={_('Your Bookshelf')} className='flex min-h-0 grow flex-col'>
+                <div
+                  ref={containerRef}
+                  className={clsx(
+                    'scroll-container drop-zone flex min-h-0 grow flex-col',
+                    isDragging && 'drag-over',
+                  )}
+                  style={{
+                    paddingRight: `${shelfInset('right')}px`,
+                    paddingLeft: `${shelfInset('left')}px`,
+                  }}
+                >
+                  <DropIndicator />
+                  <Bookshelf
+                    libraryBooks={libraryBooks}
+                    isShown={isShown}
+                    isSelectMode={isSelectMode}
+                    isSelectAll={isSelectAll}
+                    isSelectNone={isSelectNone}
+                    onScrollerRef={handleScrollerRef}
+                    handleImportBooks={setImportMenuAnchor}
+                    handleBookUpload={handleBookUpload}
+                    handleBookDownload={handleBookDownload}
+                    handleBookDelete={handleBookDelete('both')}
+                    handleBookPurge={handleBookDelete('purge')}
+                    handleBookDeleteLocalCopy={handleBookDelete('local')}
+                    handleSetSelectMode={handleSetSelectMode}
+                    handleShowDetailsBook={handleShowDetailsBook}
+                    handleLibraryNavigation={handleLibraryNavigation}
+                    booksTransferProgress={booksTransferProgress}
+                    handlePushLibrary={pushLibrary}
+                    onSearchContents={() => handleSearchTargetChange('text')}
+                    onSearchProgress={setLibrarySearchProgress}
+                    contentSearch={
+                      librarySearchTarget === 'text'
+                        ? { query: searchParams?.get('q') ?? '', config: librarySearchConfig }
+                        : null
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+          <LibraryScreens
+            tab={screen}
+            onTab={openTab}
+            hideBar={isSelectMode}
+            books={libraryBooks}
+            libraryLoaded={libraryLoaded}
+            onOpenBook={(book, cfi) => void openNoteBook(book, cfi)}
+            onShowDetails={handleShowDetailsBook}
+            onOpenPocket={openPocket}
+            onSearch={openSearch}
+            onImport={setImportMenuAnchor}
+            onPullLibrary={pullLibrary}
+          />
         </div>
         {isDetailsPinned && (
           <BookDetailSidebar

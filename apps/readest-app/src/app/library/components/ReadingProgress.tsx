@@ -30,7 +30,7 @@ const ReadingProgress: React.FC<ReadingProgressProps> = memo(
         ? `${progressPercentage}% · ${formatTimeLeft(minutes, _)}`
         : `${progressPercentage}%`;
     const pages = pagesLabel && (
-      <span className='text-neutral-content/70 truncate text-xs'>{pagesLabel}</span>
+      <span className='text-label text-neutral-content/80 truncate'>{pagesLabel}</span>
     );
 
     if (book.readingStatus === 'finished') {
@@ -45,7 +45,7 @@ const ReadingProgress: React.FC<ReadingProgressProps> = memo(
     if (book.readingStatus === 'abandoned') {
       return (
         <div
-          className='text-neutral-content/70 flex items-center justify-between gap-2 text-xs'
+          className='text-label text-neutral-content/80 flex items-center justify-between gap-2'
           role='status'
         >
           <StatusBadge status={book.readingStatus}>{_('On hold')}</StatusBadge>
@@ -76,7 +76,7 @@ const ReadingProgress: React.FC<ReadingProgressProps> = memo(
 
     return (
       <div
-        className='text-neutral-content/70 flex min-w-0 justify-between gap-2 text-xs'
+        className='text-label text-neutral-content/80 flex min-w-0 justify-between gap-2'
         role='status'
         aria-label={`${progressPercentage}%`}
       >
