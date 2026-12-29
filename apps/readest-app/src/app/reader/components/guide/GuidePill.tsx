@@ -47,11 +47,11 @@ const GuidePill: React.FC = () => {
   return (
     <div
       className='guide-in pointer-events-none fixed inset-x-0 bottom-0 z-[15] flex justify-center px-4'
-      style={{ paddingBottom: (insets?.bottom ?? 0) / 2 + 10 }}
+      style={{ paddingBottom: (insets?.bottom ?? 0) / 2 + 8 }}
     >
       <div
         className={clsx(
-          'eink-bordered pointer-events-auto flex h-11 items-center rounded-full shadow-lg',
+          'eink-bordered pointer-events-auto flex h-9 items-center rounded-full shadow-lg',
           isRead ? 'bg-base-content text-base-100' : 'bg-base-300 text-base-content',
         )}
       >

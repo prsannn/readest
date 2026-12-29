@@ -127,7 +127,7 @@ describe('buildAnalysisPrompt', () => {
     expect(prompt).toMatch(/copied exactly/);
     expect(prompt).toContain('There are 130 marks');
     // A fifth of the book, in marks of 2,500 characters.
-    expect(prompt).toContain('at most 31 marks');
+    expect(prompt).toContain('take 16 to 31 marks');
   });
 });
 
@@ -374,12 +374,12 @@ describe('a guide', () => {
   it('starts and stops the pages where the AI says, not at the nearest mark', async () => {
     const result = await make(
       reply(
-        idea({ first: words(150, 6), last: words(394, 6) }),
+        idea({ first: words(150, 6), last: words(694, 6) }),
         idea({ first: 'not in the book at all' }),
       ),
     );
     const { start, end } = result.map[0]!.read!;
-    expect([start, end]).toEqual([at('w150'), at('w399.') + 'w399.'.length]);
+    expect([start, end]).toEqual([at('w150'), at('w699.') + 'w699.'.length]);
     expect(result.map[1]!.read!.start).toBe(0);
   });
 
@@ -453,6 +453,81 @@ describe('a guide', () => {
     ]) {
       expect(text).toContain(part);
     }
+  });
+
+  describe('the author’s own pages', () => {
+    const proof =
+      'Wages rose because foreign grain arrived cheaply, 12,345 ships of it, and bakers halved the price of bread. ';
+    const cheap = {
+      title: 'Cheap foreign grain raised wages',
+      explain: 'Foreign grain arrived cheaply, bakers halved the price of bread, and wages rose.',
+      question: 'Why did bread get cheaper?',
+      answer: 'Because ships brought foreign grain.',
+      quote: undefined,
+      first: words(0, 6),
+    };
+    const place = () => pages.join('').indexOf(proof);
+    beforeEach(() => {
+      for (let i = 24; i < 80; i++) pages[i] = `${words(i * 100, 100)}. `;
+      pages[18] = `${words(1800, 30)}. ${proof}${words(1840, 60)}. `;
+    });
+
+    it('are moved to where the proof is, when the ones given lack it', async () => {
+      const { map } = await make(reply(idea(cheap)));
+      const { start, end } = map[0]!.read!;
+      expect(start).toBeLessThanOrEqual(place());
+      expect(end).toBeGreaterThanOrEqual(place() + proof.length);
+      // The chapter shown above the idea goes by it.
+      expect(map[0]!.at).toBeGreaterThan(1);
+    });
+
+    it('stay where they are when the proof is there, or nowhere', async () => {
+      const elsewhere = { first: words(1700, 6), from: 5, to: 6 };
+      const { map } = await make(
+        reply(
+          idea({ ...cheap, ...elsewhere }),
+          idea({ title: 'Ganz anders', explain: 'Nichts davon.', first: words(500, 6) }),
+        ),
+      );
+      expect(map[0]!.read!.start).toBe(at('w1700'));
+      expect(map[1]!.read!.start).toBe(at('w500'));
+    });
+
+    it('are the ones the check chose from the pages it was shown', async () => {
+      const read = { first: 'Wages rose because foreign grain arrived', last: words(1850, 6) };
+      const { map } = await make(
+        reply(idea(cheap)),
+        JSON.stringify({ ideas: [{ idea: 1, holds: 'yes', read }] }),
+      );
+      expect(map[0]!.read).toMatchObject({
+        start: place(),
+        end: at('w1855') + 'w1855'.length,
+      });
+      const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+      expect(prompt).toContain(proof.trim());
+      expect(prompt).toContain('QUESTION: Why did bread get cheaper?');
+    });
+
+    it('are not too short to follow', async () => {
+      const { map } = await make(reply(idea({ first: words(150, 6), last: words(160, 6) })));
+      expect(map[0]!.read!.end - map[0]!.read!.start).toBeGreaterThan(1000);
+    });
+  });
+
+  it('takes a better question from the check, and the lower of two grades', async () => {
+    const verdict = { holds: 'yes', question: 'What if none came?', answer: 'Hunger.' };
+    const { map } = await make(
+      reply(idea({ support: 'strong' }), idea({ support: 'weak' }), idea({ support: 'strong' })),
+      JSON.stringify({
+        ideas: [
+          { idea: 1, ...verdict, support: 'mixed' },
+          { idea: 2, holds: 'yes', support: 'strong', question: 'Half an answer?' },
+        ],
+      }),
+    );
+    expect(map.map(({ support }) => support)).toEqual(['mixed', 'weak', 'strong']);
+    expect(map.map(({ question }) => question)).toEqual(['What if none came?', 'Why?', 'Why?']);
+    expect(map[0]!.answer).toBe('Hunger.');
   });
 
   it('stands without the check when that fails', async () => {

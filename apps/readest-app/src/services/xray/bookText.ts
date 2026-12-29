@@ -21,6 +21,8 @@ interface TextNode {
 /** A section's text with its white space collapsed, and the way back into its document. */
 class SectionText {
   readonly text: string;
+  /** Where its paragraphs and headings start. */
+  readonly blocks: number[] = [];
   private readonly nodes: TextNode[] = [];
 
   constructor(
@@ -31,6 +33,7 @@ class SectionText {
     let length = 0;
     // Whether the text so far ends in white space, so more of it adds none.
     let space = true;
+    let isNewBlock = true;
     const breakWord = () => {
       if (space) return;
       parts.push(' ');
@@ -46,6 +49,10 @@ class SectionText {
           if (trimmed) text = text.slice(1);
           if (!text) continue;
           this.nodes.push({ node: node as Text, start: length, trimmed });
+          if (isNewBlock && text !== ' ') {
+            this.blocks.push(length);
+            isNewBlock = false;
+          }
           parts.push(text);
           length += text.length;
           space = text[text.length - 1] === ' ';
@@ -54,8 +61,10 @@ class SectionText {
           if (SKIPPED.has(localName) || classList.contains('cfi-inert')) continue;
           const inline = INLINE.has(localName);
           if (!inline) breakWord();
+          isNewBlock ||= !inline && localName !== 'br';
           walk(node);
           if (!inline) breakWord();
+          isNewBlock ||= !inline && localName !== 'br';
         }
       }
     };
@@ -230,6 +239,8 @@ export interface XRayPassage {
   /** Reading order across the book; leaves room for a section's characters. */
   position: number;
   text: string;
+  /** Where in it paragraphs and headings start. */
+  blocks?: number[];
   cfiAt(offset: number): string;
 }
 
@@ -264,6 +275,7 @@ export async function* readPassages(
       yield {
         position: index * SECTION_CHARS + stop,
         text,
+        blocks: section.blocks.filter((i) => i >= at && i < stop).map((i) => i - at),
         cfiAt: (offset) => section.cfiAt(at + offset),
       };
     }

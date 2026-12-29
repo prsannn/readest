@@ -1221,6 +1221,9 @@ over the reader; one that is worth its whole length opens at its page. The state
 - **Nothing the AI says of the text goes unchecked.** A quotation that is not in the book, a
   figure with a number the book doesn't print, or a page that doesn't exist is not shown.
   What can't be checked (the objections) is named as such.
+- **The author's pages are the ones with the proof.** The AI tends to name the opening of a
+  chapter. The check picks the pages from the likeliest places, and `evidence.ts` moves them
+  when the idea's own words and numbers stand elsewhere.
 - **What was left out is said**, on the guide and at its end.
 - **The colours are the cover's** (`coverTint.ts`): a dark panel for the big idea and for
   questions, one muted accent for figures and grades. Grades and progress also differ in

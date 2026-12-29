@@ -8,8 +8,9 @@
  * numbered marks, and it points at a mark rather than a page; one that doesn't
  * exist is dropped. A quotation is looked up and shown in the book's own words,
  * a figure is drawn only with numbers the book prints, a second request holds
- * each idea against the pages it came from, and reading times are worked out
- * from the text.
+ * each idea against its pages and chooses the ones to read, those are moved
+ * when the proof stands elsewhere, and reading times are worked out from the
+ * text.
  */
 import type { BookDoc } from '@/libs/document';
 import {
@@ -24,6 +25,7 @@ import type { CustomTranslator } from '@/types/translation';
 import { getDir } from '@/utils/book';
 import { stubTranslation as _ } from '@/utils/misc';
 import { BookIndex } from './bookIndex';
+import { Evidence, type Stretch } from './evidence';
 
 const REQUEST_TIMEOUT_MS = 300_000;
 // How late a timer fires after Android froze the app (see xray/extract.ts).
@@ -47,6 +49,21 @@ const PASSAGES_SHARE = 0.22;
 const MAX_PASSAGES_MINUTES = 110;
 /** The marks of one idea's pages, about a quarter of an hour. */
 const MAX_MARKS_AN_IDEA = 8;
+/** What an idea's pages should come to at most, about seven minutes. */
+const MAX_PASSAGE_CHARS = 9_000;
+/** Pages shorter than this share of what they should be are too thin to follow. */
+const MIN_PASSAGE_SHARE = 0.6;
+/**
+ * Pages are moved when they hold less than this share of the proof that the best
+ * place of their length holds; ones chosen by the check, which read them, less
+ * readily. Tried on guides to two books whose right pages were known.
+ */
+const MIN_SHARE = 0.65;
+const MIN_SHARE_SEEN = 0.45;
+/** Below this the words are too different to tell, as in another language. */
+const MIN_EVIDENCE = 0.2;
+/** A line this short that doesn't end as a sentence is a heading. */
+const HEADING_CHARS = 90;
 /** What a passage's position leaves for the characters of a section. */
 const SECTION_CHARS = 100_000_000;
 
@@ -92,7 +109,7 @@ export interface Passage {
 
 /** The picture of an idea. */
 export type Figure =
-  | { kind: 'bars'; bars: { label: string; value: number; shown: string }[] }
+  | { kind: 'bars'; bars: { label: string; value: number; shown: string; isMain?: boolean }[] }
   | { kind: 'chain'; steps: string[] }
   | { kind: 'versus'; sides: { title: string; points: string[] }[] };
 
@@ -145,7 +162,12 @@ export interface AnalysisResult {
 
 /** An analysis as the AI gave it: its quotations and passages are not looked up yet. */
 export interface DraftAnalysis extends Omit<AnalysisResult, 'map' | 'skipped'> {
-  map: (Omit<MapItem, 'quote' | 'read'> & { said?: string; span?: Span })[];
+  map: (Omit<MapItem, 'quote' | 'read'> & {
+    said?: string;
+    span?: Span;
+    /** The pages the check chose, which it had in front of it. */
+    seen?: Stretch;
+  })[];
   left: (Span & { title: string; why: string })[];
 }
 
@@ -172,23 +194,23 @@ First decide what kind of book it is: "argument" (it defends a thesis), "explana
 If it is "fiction", reply with only {"type": "fiction", "typeReason": ...}, the reason in one sentence.
 Otherwise read all of it and reply with one JSON object with these fields:
 - "type" and "typeReason": the reason in one sentence.
-- "asks": the one question the book sets out to answer, in at most 14 words, as a curious person would ask it.
+- "asks": the one question the book sets out to answer, in at most 14 words, as a curious person would ask it aloud, in everyday words.
 - "core": its answer, in one sentence of at most 25 words that the author would sign.
 - "ideas": 4 to 8 ideas that together make up the book's case, in the order that makes each easier to follow after the one before. Take what the case would fall without, wherever in the book it is, and never two ideas that say the same. Look at the last third of the book as hard as at the first. Each idea has:
   - "title": the idea itself as a full sentence of at most 14 words, which could be true or false. Not a topic: "Trade" and "The role of trade" are wrong, "Rich countries cannot profit from conquering their customers" is right.
-  - "explain": 50 to 85 words in plain words, as to a clever friend who knows nothing of the subject. Say what it means, why it is so, and the most concrete example the book gives. Explain any term. Never write "the author argues" or "this chapter": say the thing itself.
+  - "explain": 50 to 85 words in plain words, as to a clever friend who knows nothing of the subject. Say what it means, why it is so, and the most concrete example the book gives, with its names and numbers. Short sentences, about things one can picture: "Bread doubled in price, so the dockers walked out", not "Inflationary pressure resulted in labour unrest". Explain any term. Never write "the author argues" or "this chapter": say the thing itself.
   - "label": a name of at most 5 words. "note": at most 14 words: for argument, the main evidence given; for explanation, the idea in short; for practical, the situation in which the rule applies, written to follow the word "if"; for narrative, what it led to.
   - "figure": a picture that shows the idea faster than words, or null. One of:
-    {"kind": "bars", "bars": [{"label", "value", "shown"}]}: 2 to 4 amounts of the same thing that differ tellingly. Use only numbers the book prints, "value" as a plain number, all in the same unit, and "shown" the way it should be read, such as "$40bn".
+    {"kind": "bars", "bars": [{"label", "value", "shown", "main"}]}: 2 to 4 amounts of the same thing that differ tellingly. Their difference must be the idea itself: for "The bill is far too high", the bill beside what could be paid, not the size of the population. "main" is true for the one bar the idea is about. Use only numbers the book prints, "value" as a plain number, all in the same unit, and "shown" the way it should be read, such as "$40bn".
     {"kind": "chain", "steps": [...]}: 3 or 4 steps, each at most 7 words, in which each brings about the next.
     {"kind": "versus", "sides": [{"title", "points"}, {"title", "points"}]}: two things the idea sets against each other, each with 2 or 3 points of at most 6 words.
     Vary them. null is better than a picture that adds nothing.
-  - "support": how well the book itself proves it: "strong" for sourced data or research, "mixed", or "weak" for anecdote or assertion. "proof": what that proof is, and what is missing, in at most 22 words.
+  - "support": how well the book itself proves the title as it is worded: "strong" only when sourced data, research or documents it prints show that very thing, "mixed", or "weak" for anecdote or assertion. A forecast, a person's motives, or the word of one side in a quarrel is "mixed" at most. "proof": what that proof is, and what is missing, in at most 22 words.
   - "quote": the sentence of the book that says it best, 8 to 30 words, copied exactly, letter by letter. It is looked up in the book, and dropped if a word differs.
-  - "against": the strongest thing an informed critic would say, in at most 28 words. Use general knowledge, but give no figures, never invent a source, study or critic, and name none you are not certain of.
-  - "from" and "to": the first and last mark of the passage to read in full, at most ${MAX_MARKS_AN_IDEA} marks: where the case is built step by step, or the evidence laid out, or it is told so well that a summary loses it. All passages together take at most ${maxPassageMarks(chars)} marks, so give more to the ideas that need it, and 1 or 2 marks to the others. null for both when the idea needs none.
+  - "against": the strongest thing an informed critic would say, in at most 28 words: what exactly may be false, and the fact, other cause or opposite case that speaks for that. Say it outright. Never begin with "Critics" or "Some argue", and never only say that things might turn out otherwise. Use general knowledge, but give no figures, never invent a source, study or critic, and name none you are not certain of.
+  - "from" and "to": the first and last mark of the passage to read in full, at most ${MAX_MARKS_AN_IDEA} marks: the pages your "explain" and "proof" are drawn from, with the numbers, documents or examples themselves, from which a reader can answer "question". The opening of a chapter is seldom that: it announces what is to come. An idea may be proved far from where it is first stated. All passages together take ${Math.round(maxPassageMarks(chars) / 2)} to ${maxPassageMarks(chars)} marks. null for both when the idea needs none.
   - "first" and "last": the first and the last 6 to 10 words of that passage, copied exactly, where reading should start and may stop: at the start of the paragraph that opens this case, not in the middle of the one before.
-  - "question": one that can only be answered by someone who understood the idea, about why or what follows, not about a name or a date, in at most 20 words. "answer": a good one in at most 45 words, in words a person would say aloud.
+  - "question": one that can only be answered by someone who understood the idea, in at most 20 words. It asks why, how, or what would happen if. It is never answered by the title, a name, a date or a list ("What three factors ..."). "answer": a good one in at most 45 words, in words a person would say aloud.
   - for narrative only: "when", the date or period as the book gives it, and, only where the book says what else could have been done, "options", 2 or 3 of {"text", "chosen"}, each at most 8 words, with "chosen" true for what was done.
 - "links": only for explanation, how the ideas connect: up to 10 of {"from", "to", "label"}, where "from" and "to" are the numbers of two ideas, counted from 1, and "label" says in at most 5 words what the first does to the second.
 - "weakest": {"text", "item"}: the one idea the book most depends on that is least supported, and why, in at most 35 words. "item" is its number.
@@ -207,11 +229,15 @@ const maxPassageMarks = (chars: number) =>
 
 const buildCheckPrompt = (
   targetLang: string,
-) => `You check a guide to a book against the book. You are given the guide's ideas one by one, each with the pages of the book it was taken from. Judge only by those pages, as a careful editor who has been wrong before: look at every number, name and "because".
+  passageChars: number,
+) => `You check a guide to a book against the book. You are given the guide's ideas one by one, each with its question and with stretches of the book that may prove it, parted by […]. Judge only by those pages, as a careful editor who has been wrong before: look at every number, name and "because".
 Reply with one JSON object {"ideas": [...]}, one entry for each idea, each with:
 - "idea": its number.
 - "holds": "yes" when the pages say this; "partly" when they say something narrower, weaker or different in a way that matters; "no" when they do not say it.
 - "title" and "explain": only for "partly", the idea put right, in at most 14 and 85 words, in ${targetLang}.
+- "support": how well the book proves the title as it is worded: "strong" only when sourced data, research or documents show that very thing; "mixed"; or "weak" for anecdote or assertion. A forecast, a person's motives, or the word of one side in a quarrel is "mixed" at most.
+- "read": {"first", "last"}, the part of these pages that someone should read in the author's own words: where the proof itself is laid out, with its numbers, documents or examples, and from which the question can be answered. About ${Math.round(passageChars / 6)} words, within one stretch. "first" and "last" are its first and its last 6 to 10 words, copied exactly. Start with a paragraph, and not with one that only announces what is to come. null when these pages do not prove the idea.
+- "question" and "answer": only when the question can be answered from the title alone, or by a name, a date or a list: a better one, which asks why, how, or what would happen if, in at most 20 words, with an answer in at most 45 words a person would say aloud, in ${targetLang}. Otherwise null.
 - "quote": the sentence of these pages that says it best, 8 to 30 words, copied exactly, letter by letter; null when no sentence does.
 Pages that are merely about something else, where the idea may stand elsewhere in the book, are "yes" with a null quote.`;
 
@@ -227,8 +253,19 @@ interface CollectedBook {
   chars: number;
   /** The text without the marks. */
   text: string;
+  /** Where its paragraphs and headings start. */
+  blocks: number[];
   cfiAt: (at: number, end?: number) => Promise<string>;
 }
+
+/** A stretch of the text, with each paragraph on a line of its own. */
+const withLines = ({ text, blocks }: CollectedBook, { start, end }: Stretch) => {
+  const places = [start, ...blocks.filter((at) => at > start && at < end), end];
+  return places
+    .slice(1)
+    .map((to, i) => text.slice(places[i], to).trim())
+    .join('\n');
+};
 
 /** The text of the whole book with its marks, split where it is too long to send at once. */
 export const collectBook = async (
@@ -238,11 +275,12 @@ export const collectBook = async (
   const parts: string[] = [];
   const marks: BookMark[] = [];
   const texts: string[] = [];
+  const blocks: number[] = [];
   const places: { start: number; section: number; offset: number }[] = [];
   let pieces: string[] = [];
   let partStart = 0;
   let chars = 0;
-  for await (const { position, text, cfiAt } of readPassages(bookDoc, 0)) {
+  for await (const { position, text, blocks: starts = [], cfiAt } of readPassages(bookDoc, 0)) {
     signal.throwIfAborted();
     const section = Math.floor((position - 1) / SECTION_CHARS);
     const last = marks.at(-1);
@@ -263,6 +301,7 @@ export const collectBook = async (
     });
     pieces.push(text);
     texts.push(text);
+    for (const at of starts) blocks.push(chars + at);
     chars += text.length;
   }
   if (pieces.length) parts.push(pieces.join(''));
@@ -274,7 +313,7 @@ export const collectBook = async (
       end === undefined ? undefined : from + end - at,
     );
   };
-  return { parts, marks, chars, text: texts.join(''), cfiAt };
+  return { parts, marks, chars, text: texts.join(''), blocks, cfiAt };
 };
 
 const text = (value: unknown) =>
@@ -302,6 +341,7 @@ const toFigure = (value: unknown): Figure | undefined => {
         label: text(bar['label']),
         value: Number(bar['value']),
         shown: text(bar['shown']) || String(bar['value']),
+        isMain: bar['main'] === true || undefined,
       }))
       .filter(({ label, value }) => label && value > 0 && Number.isFinite(value));
     return bars.length > 1 ? { kind: 'bars', bars: bars.slice(0, 4) } : undefined;
@@ -611,13 +651,29 @@ const ask = async (
   }
 };
 
+/** How long the pages of one idea should be, going by the length of the book and its ideas. */
+const passageLength = (chars: number, ideas: number) =>
+  Math.min(((maxPassageMarks(chars) * MARK_CHARS) / ideas) * 0.8, MAX_PASSAGE_CHARS);
+
+/** The words of an idea by which its proof is known. */
+const evidenceFor = (idea: DraftAnalysis['map'][number], evidence: Evidence) =>
+  evidence.of(
+    [idea.title, idea.detail, idea.proof, idea.question, idea.answer].join(' '),
+    idea.figure?.kind === 'bars' ? idea.figure.bars.map(({ value }) => value) : [],
+  );
+
+/** About as far as a paragraph goes. */
+const PARAGRAPH_CHARS = 1_500;
+const SENTENCE_END = /[.!?]["”’)]*\s/g;
+
 /** Turns what the AI pointed to into places in the book, and drops what the book doesn't bear out. */
 const settle = async (
   draft: DraftAnalysis,
   book: CollectedBook,
   index: BookIndex,
+  evidence: Evidence,
 ): Promise<AnalysisResult> => {
-  const { marks, chars, cfiAt } = book;
+  const { marks, chars, blocks, text: whole, cfiAt } = book;
   const passageOf = ({ from, to, first, last }: Span, most = Infinity) => {
     const start = marks[from - 1]!.start;
     const end = Math.min(endOf(marks, chars, to), start + most);
@@ -628,21 +684,71 @@ const settle = async (
     const closing = last && index.find(last, opensAt, longest);
     return { start: opensAt, end: closing ? closing.end : opensAt + end - start };
   };
-  const passages = draft.map.map(({ span }) =>
-    span ? passageOf(span, MAX_MARKS_AN_IDEA * MARK_CHARS) : null,
-  );
+  /** Back to the start of the paragraph, or else of the sentence. */
+  const openingAt = (at: number) => {
+    const block = blocks.findLast((start) => start <= at);
+    if (block !== undefined && at - block <= PARAGRAPH_CHARS) return block;
+    const from = Math.max(0, at - PARAGRAPH_CHARS);
+    const stop = [...whole.slice(from, at).matchAll(SENTENCE_END)].at(-1);
+    return stop ? from + stop.index + stop[0].length : at;
+  };
+  /** On to the end of the paragraph, or else of the sentence. */
+  const closingAt = (at: number) => {
+    const block = blocks.find((start) => start >= at) ?? chars;
+    const end = block - at <= PARAGRAPH_CHARS ? block : at;
+    if (end > at) return whole.slice(0, end).trimEnd().length;
+    const stop = [...whole.slice(at, at + PARAGRAPH_CHARS).matchAll(SENTENCE_END)][0];
+    return stop ? at + stop.index + stop[0].trimEnd().length : at;
+  };
+  /** Past the headings, to the first paragraph under them. */
+  const pastHeadings = ({ start, end }: Stretch) => {
+    let from = start;
+    for (let i = blocks.indexOf(start); i >= 0 && i < blocks.length - 1; i++) {
+      const line = whole.slice(from, blocks[i + 1]).trim();
+      if (line.length > HEADING_CHARS || /[.!?:;,]["”’)]*$/.test(line) || blocks[i + 1]! >= end) {
+        break;
+      }
+      from = blocks[i + 1]!;
+    }
+    return { start: from, end };
+  };
+
+  const target = passageLength(chars, draft.map.length);
+  const passages: (Stretch | null)[] = draft.map.map(({ span, seen }) => {
+    if (seen) return { ...seen };
+    if (!span) return null;
+    const passage = passageOf(span, MAX_MARKS_AN_IDEA * MARK_CHARS);
+    const least = Math.min(chars, passage.start + target * MIN_PASSAGE_SHARE);
+    return least > passage.end ? { ...passage, end: closingAt(least) } : passage;
+  });
+  // To where the proof is, when the pages hold much less of it than others do.
+  for (const [i, idea] of draft.map.entries()) {
+    const own = passages[i];
+    if (!own) continue;
+    const proof = evidenceFor(idea, evidence);
+    const alike = proof.best(own.end - own.start, 1)[0]!;
+    const most = proof.share(alike.start, alike.end);
+    const isTrusted = idea.seen ? MIN_SHARE_SEEN : MIN_SHARE;
+    if (most < MIN_EVIDENCE || proof.share(own.start, own.end) >= most * isTrusted) continue;
+    const better = proof
+      .best(target, 3)
+      .find((at) =>
+        passages.every((p, k) => k === i || !p || p.end <= at.start || at.end <= p.start),
+      );
+    if (better) passages[i] = { start: openingAt(better.start), end: closingAt(better.end) };
+  }
   // The longest give way first when there are too many pages.
-  const lengthOf = (passage: { start: number; end: number } | null) =>
-    passage ? passage.end - passage.start : 0;
+  const lengthOf = (passage: Stretch | null) => (passage ? passage.end - passage.start : 0);
   const most = maxPassageMarks(chars) * MARK_CHARS * 1.15;
   while (passages.reduce((sum, passage) => sum + lengthOf(passage), 0) > most) {
     const longest = passages.reduce((a, b) => (lengthOf(b) > lengthOf(a) ? b : a));
     if (!longest || lengthOf(longest) < 2 * MARK_CHARS) break;
     const cut = longest.end - MARK_CHARS;
-    const stop = /[.!?]["”’)]*\s/.exec(book.text.slice(cut, longest.end));
+    const stop = /[.!?]["”’)]*\s/.exec(whole.slice(cut, longest.end));
     longest.end = stop ? cut + stop.index + stop[0].length : cut;
   }
-  const passage = async ({ start, end }: { start: number; end: number }): Promise<Passage> => {
+  const passage = async (stretch: Stretch): Promise<Passage> => {
+    const { start, end } = pastHeadings(stretch);
     const sentence = /^[\s\S]*?[.!?]["”’)]*(?=\s)/.exec(
       book.text.slice(start, start + SENTENCE_CHARS),
     );
@@ -657,7 +763,8 @@ const settle = async (
   return {
     ...rest,
     map: await Promise.all(
-      map.map(async ({ said, span: _span, ...idea }, i) => {
+      map.map(async ({ said, span: _span, seen: _seen, ...idea }, i) => {
+        const pages = passages[i];
         const found = said ? index.find(said) : undefined;
         const { figure } = idea;
         const isSound =
@@ -669,7 +776,9 @@ const settle = async (
             text: book.text.slice(found.start, found.end),
             cfi: await cfiAt(found.start, found.end),
           },
-          read: passages[i] ? await passage(passages[i]) : undefined,
+          // The chapter shown with the idea goes by it.
+          at: pages ? marks.findLastIndex(({ start }) => start <= pages.start) + 1 : idea.at,
+          read: pages ? await passage(pages) : undefined,
         };
       }),
     ),
@@ -687,43 +796,79 @@ const SENTENCE_CHARS = 400;
 
 /** Around a quotation, for the check: about a page on either side. */
 const CHECK_CHARS = 1_800;
-/** Of a passage, for the check. */
-const CHECK_PASSAGE_CHARS = 9_000;
+/** Of the pages the AI gave, for the check. */
+const CHECK_PASSAGE_CHARS = 5_000;
+/** The other places that may prove an idea, for the check. */
+const CHECK_PLACES = 3;
 
 /**
- * Holds each idea against the pages it came from, in a request of its own: an
- * idea the pages say otherwise is put right, and one they don't say is dropped.
+ * Holds each idea against the pages that may prove it, in a request of its own:
+ * an idea the pages say otherwise is put right, one they don't say is dropped,
+ * and the pages worth reading are chosen from them.
  */
 const check = async (
   draft: DraftAnalysis,
-  { text: whole, marks, chars }: CollectedBook,
+  book: CollectedBook,
   index: BookIndex,
+  evidence: Evidence,
   request: (prompt: string) => Promise<string>,
 ): Promise<DraftAnalysis> => {
+  const { marks, chars } = book;
+  const shown = draft.map.map((idea) => {
+    const found = idea.said ? index.find(idea.said) : undefined;
+    const from = idea.span && marks[idea.span.from - 1]!.start;
+    const stretches = evidenceFor(idea, evidence).best(CHECK_PASSAGE_CHARS, CHECK_PLACES);
+    if (found) stretches.push({ start: found.start - CHECK_CHARS, end: found.end + CHECK_CHARS });
+    if (from !== undefined) {
+      const end = endOf(marks, chars, idea.span!.to);
+      stretches.push({ start: from, end: Math.min(end, from + CHECK_PASSAGE_CHARS) });
+    }
+    const apart: Stretch[] = [];
+    for (const { start, end } of stretches.sort((a, b) => a.start - b.start)) {
+      const last = apart.at(-1);
+      if (last && start <= last.end) last.end = Math.max(last.end, Math.min(chars, end));
+      else apart.push({ start: Math.max(0, start), end: Math.min(chars, end) });
+    }
+    return apart;
+  });
   const prompt = draft.map
     .map((idea, i) => {
-      const found = idea.said ? index.find(idea.said) : undefined;
-      const start = idea.span ? marks[idea.span.from - 1]!.start : 0;
-      const end = idea.span ? endOf(marks, chars, idea.span.to) : 0;
-      const pages = [
-        found && whole.slice(Math.max(0, found.start - CHECK_CHARS), found.end + CHECK_CHARS),
-        whole.slice(start, Math.min(end, start + CHECK_PASSAGE_CHARS)),
-      ].filter(Boolean);
-      return `IDEA ${i + 1}: ${idea.title}\n${idea.detail}\n\nPAGES:\n${pages.join('\n[…]\n')}`;
+      const pages = shown[i]!.map((stretch) => withLines(book, stretch)).join('\n[…]\n');
+      return `IDEA ${i + 1}: ${idea.title}\n${idea.detail}\nQUESTION: ${idea.question ?? ''}\n\nPAGES:\n${pages}`;
     })
     .join('\n\n=====\n\n');
   const raw = await readJson(await request(prompt));
   const verdicts = new Map(list(raw?.['ideas']).map((v) => [Number(v['idea']), v]));
+  /** The pages it chose, when they are among the ones it was shown. */
+  const seenIn = (stretches: Stretch[], read: Record<string, unknown>): Stretch | undefined => {
+    for (const { start, end } of stretches) {
+      const first = index.find(text(read['first']), start, end);
+      const last = first && index.find(text(read['last']), first.start, end);
+      if (last && last.end - first.start <= MAX_MARKS_AN_IDEA * MARK_CHARS) {
+        return { start: first.start, end: last.end };
+      }
+    }
+    return undefined;
+  };
   const checked = draft.map.map((idea, i) => {
     const verdict = verdicts.get(i + 1) ?? {};
     const better = text(verdict['quote']);
     const isPartly = verdict['holds'] === 'partly';
+    const support = oneOf(SUPPORTS, verdict['support']);
+    const [question, answer] = [text(verdict['question']), text(verdict['answer'])];
     return {
       isWrong: verdict['holds'] === 'no',
       idea: {
         ...idea,
         title: (isPartly && text(verdict['title'])) || idea.title,
         detail: (isPartly && text(verdict['explain'])) || idea.detail,
+        // The lower of the two grades: the first comes from the one who made the case.
+        support:
+          support && SUPPORTS.indexOf(support) > SUPPORTS.indexOf(idea.support ?? support)
+            ? support
+            : (idea.support ?? support),
+        ...(question && answer ? { question, answer } : {}),
+        seen: seenIn(shown[i]!, objectOf(verdict['read'])),
         // Its own stays when it is in the book.
         said: idea.said && index.find(idea.said) ? idea.said : better || undefined,
       },
@@ -789,11 +934,13 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   );
   if (!draft) throw new Error(_('The AI provider returned an incomplete entry.'));
   const index = new BookIndex(whole);
+  const evidence = new Evidence(whole);
   let checked = draft;
   if (draft.map.length) {
     try {
-      checked = await check(draft, collected, index, (pages) =>
-        ask(translator, buildCheckPrompt(targetLang), pages, signal, true),
+      const system = buildCheckPrompt(targetLang, passageLength(chars, draft.map.length));
+      checked = await check(draft, collected, index, evidence, (pages) =>
+        ask(translator, system, pages, signal, true),
       );
     } catch (err) {
       signal.throwIfAborted();
@@ -801,7 +948,7 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
       console.warn('The analysis was not checked', err);
     }
   }
-  const result = await settle(checked, collected, index);
+  const result = await settle(checked, collected, index, evidence);
   signal.throwIfAborted();
   const saved: SavedAnalysis = { result, marks, chars, createdAt: Date.now() };
   await appService.writeFile(getAnalysisFilename(book), 'Books', JSON.stringify(saved));

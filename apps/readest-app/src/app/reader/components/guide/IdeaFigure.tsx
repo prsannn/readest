@@ -2,9 +2,11 @@ import clsx from 'clsx';
 import React from 'react';
 import type { Figure } from '@/services/analysis/analysis';
 
-/** Amounts side by side: the first in the cover's colour, the rest in the text's. */
+/** Amounts side by side: the one it is about in the cover's colour, the rest in the text's. */
 const Bars: React.FC<{ bars: Extract<Figure, { kind: 'bars' }>['bars'] }> = ({ bars }) => {
   const most = Math.max(...bars.map(({ value }) => value));
+  const named = bars.findIndex(({ isMain }) => isMain);
+  const main = named >= 0 ? named : bars.findIndex(({ value }) => value === most);
   return (
     <dl className='flex flex-col gap-4.5'>
       {bars.map(({ label, value, shown }, i) => (
@@ -19,7 +21,7 @@ const Bars: React.FC<{ bars: Extract<Figure, { kind: 'bars' }>['bars'] }> = ({ b
             <div
               className={clsx(
                 'guide-bar h-full',
-                value === most ? 'guide-accent-bg' : 'bg-base-content',
+                i === main ? 'guide-accent-bg' : 'bg-base-content',
               )}
               style={{ width: `${Math.max(1.5, (value / most) * 100)}%` }}
             />
