@@ -375,12 +375,13 @@ describe('a guide', () => {
     const result = await make(
       reply(
         idea({ first: words(150, 6), last: words(694, 6) }),
-        idea({ first: 'not in the book at all' }),
+        idea({ first: 'not in the book at all', from: 2, to: 3 }),
       ),
     );
     const { start, end } = result.map[0]!.read!;
     expect([start, end]).toEqual([at('w150'), at('w699.') + 'w699.'.length]);
-    expect(result.map[1]!.read!.start).toBe(0);
+    // At a sentence near the mark, when the words are not there.
+    expect(result.map[1]!.read!.opens).toMatch(/^w\d+00 /);
   });
 
   it('draws a figure only with numbers the book prints', async () => {
@@ -493,6 +494,15 @@ describe('a guide', () => {
       expect(map[1]!.read!.start).toBe(at('w500'));
     });
 
+    it('go to the best place even where it touches the pages of another idea', async () => {
+      const near = { first: words(1860, 6), last: words(1950, 6), from: 5, to: 6 };
+      const { map } = await make(
+        reply(idea(cheap), idea({ title: 'Ganz anders', explain: 'Nichts davon.', ...near })),
+      );
+      expect(map[0]!.read!.start).toBeLessThanOrEqual(place());
+      expect(map[0]!.read!.end).toBeGreaterThanOrEqual(place() + proof.length);
+    });
+
     it('are the ones the check chose from the pages it was shown', async () => {
       const read = { first: 'Wages rose because foreign grain arrived', last: words(1850, 6) };
       const { map } = await make(
@@ -528,6 +538,88 @@ describe('a guide', () => {
     expect(map.map(({ support }) => support)).toEqual(['mixed', 'weak', 'strong']);
     expect(map.map(({ question }) => question)).toEqual(['What if none came?', 'Why?', 'Why?']);
     expect(map[0]!.answer).toBe('Hunger.');
+  });
+
+  describe('its model', () => {
+    const refusal = (status: number, body = '') =>
+      Object.assign(new Error('refused'), {
+        statusCode: status,
+        cause: { statusCode: status, responseBody: body },
+      });
+    const gemini = {
+      ...translator,
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      model: 'gemini-3.8-flash',
+      thinking: 'off',
+    } as CustomTranslator;
+    const start = (extra: object = {}) =>
+      analyseBook({
+        appService,
+        translator: gemini,
+        book: { hash: 'm' } as Book,
+        bookDoc,
+        targetLang: 'en',
+        ...extra,
+      });
+    const asked = () => chatMock.mock.calls.map(([{ model }]) => model);
+
+    it('is another full one when the chosen one is over its limit, and stays that', async () => {
+      chatMock
+        .mockRejectedValueOnce(refusal(429, 'PerDay'))
+        .mockRejectedValueOnce(refusal(404))
+        .mockResolvedValueOnce(reply(idea()));
+      const saved = await start();
+      expect(asked()).toEqual([
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
+        'gemini-3-flash-preview',
+        'gemini-3-flash-preview',
+      ]);
+      expect(saved).toMatchObject({ model: 'gemini-3-flash-preview' });
+      expect(saved.isLight).toBeUndefined();
+      expect(analysisToText(saved)).toContain('gemini-3-flash-preview');
+      const [config, options] = chatMock.mock.calls[0]!;
+      // It is not to fall back on the small one by itself, and may think.
+      expect(options.backup).toBe(false);
+      expect(config.thinking).toBeUndefined();
+    });
+
+    it('is the small one only when told to', async () => {
+      chatMock.mockRejectedValue(refusal(429, 'PerDay'));
+      await expect(start()).rejects.toMatchObject({ limit: 'day' });
+      expect(asked()).not.toContain('gemini-3.5-flash-lite');
+      chatMock.mockReset().mockResolvedValue(reply(idea()));
+      expect(await start({ isLight: true })).toMatchObject({ isLight: true });
+      expect(new Set(asked())).toEqual(new Set(['gemini-3.5-flash-lite']));
+      // Nothing smaller is left to offer, here or with another service.
+      chatMock.mockReset().mockRejectedValue(refusal(429, 'PerDay'));
+      for (const extra of [{ isLight: true }, { translator }]) {
+        const error = await start(extra).catch((err) => err);
+        expect(error.message).toBe('refused');
+        expect(error.limit).toBeUndefined();
+      }
+    });
+
+    it('is asked again after a minute when all are busy', async () => {
+      vi.useFakeTimers();
+      try {
+        chatMock.mockRejectedValue(refusal(503));
+        const failed = expect(start()).rejects.toMatchObject({ limit: 'busy' });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(chatMock).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(70_000);
+        await failed;
+        expect(chatMock).toHaveBeenCalledTimes(6);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('says in the copy where its pages start and stop', async () => {
+    const result = await make(reply(idea({ first: words(150, 6), last: words(694, 6) })));
+    const text = analysisToText({ result, marks, chars: 12_000, createdAt: 0 });
+    expect(text).toMatch(/Pages: 5% to \d+%, \d+ min\. “w150 w151 .*…” to “…w1190 .*”/);
   });
 
   it('stands without the check when that fails', async () => {

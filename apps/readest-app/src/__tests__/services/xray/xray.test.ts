@@ -189,6 +189,39 @@ describe('front matter', () => {
     expect(mentions[0]!.text).toBe('About Anna');
   });
 
+  it('reads an introduction before the first chapter only when asked, and no contents', async () => {
+    const line = '<p>One of the chapters</p>';
+    const pages = [
+      '<p>A title</p>',
+      line.repeat(200),
+      `<h2>Introduction</h2><p>${'Trade feeds us all. '.repeat(100)}</p>`.repeat(2),
+      '<p>Chapter one.</p>',
+    ];
+    const sections = pages.map((html, index) => ({
+      id: `s${index}`,
+      createDocument: async () => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.body.innerHTML = html;
+        return doc;
+      },
+    }));
+    const landmarks = [{ type: ['bodymatter'], href: 's3' }];
+    const resolveHref = (href: string) => ({ index: Number(href.slice(1)) });
+    const bookDoc = { sections, landmarks, resolveHref } as unknown as BookDoc;
+    const read = async (withFront: boolean) => {
+      const parts: XRayPassage[] = [];
+      for await (const part of readPassages(bookDoc, 0, undefined, withFront)) parts.push(part);
+      return parts;
+    };
+    expect((await read(false)).map(({ text }) => text)).toEqual(['Chapter one. ']);
+    const all = await read(true);
+    expect(all[0]!.text).toMatch(/^Introduction Trade feeds us all\./);
+    // Where its heading and its paragraph start.
+    expect(all[0]!.blocks).toEqual([0, 13]);
+    expect(all.at(-1)!.text).toBe('Chapter one. ');
+    expect(all.some(({ text }) => text.includes('One of the chapters'))).toBe(false);
+  });
+
   it('keeps a story that starts at the first section', async () => {
     const sections = ['Anna met Boris.', 'Anna left.'].map((text, index) => ({
       id: `s${index}`,

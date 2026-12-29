@@ -15,6 +15,7 @@ import { isAudiobook } from '@/utils/audiobook';
 import { eventDispatcher } from '@/utils/event';
 import { getTargetLang } from '@/utils/misc';
 import { analyseBook, ideaMinutes, isGuide, runningAnalysis, type SavedAnalysis } from './analysis';
+import type { GuideLimit } from './guideModels';
 import type { BookGuide } from './guides';
 import { judgeBook, type Verdict } from './verdict';
 
@@ -103,8 +104,10 @@ const keepMinutes = (envConfig: EnvConfigType, hash: string, { result }: SavedAn
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Makes the guide to a book, or joins the making of it. Null when it can't be made. */
-export const makeGuide = async (input: Input): Promise<SavedAnalysis | null> => {
-  const { envConfig, book } = input;
+export const makeGuide = async (
+  input: Input & { isLight?: boolean },
+): Promise<SavedAnalysis | null> => {
+  const { envConfig, book, isLight } = input;
   const { hash } = book;
   const { setJob } = useGuideStore.getState();
   const running = runningAnalysis(hash);
@@ -124,7 +127,14 @@ export const makeGuide = async (input: Input): Promise<SavedAnalysis | null> => 
       if (!translator) throw new Error(NO_AI);
       const [appService, bookDoc] = await Promise.all([envConfig.getAppService(), loadDoc(input)]);
       const targetLang = targetLangFor(book);
-      const saved = await analyseBook({ appService, translator, book, bookDoc, targetLang });
+      const saved = await analyseBook({
+        appService,
+        translator,
+        book,
+        bookDoc,
+        targetLang,
+        isLight,
+      });
       await keepMinutes(envConfig, hash, saved);
       setJob(hash, null);
       if (saved.result.map.length && useGuideStore.getState().open?.hash !== hash) {
@@ -140,7 +150,8 @@ export const makeGuide = async (input: Input): Promise<SavedAnalysis | null> => 
     } catch (err) {
       const isCancelled = (err as Error | undefined)?.name === 'AbortError';
       const error = err instanceof Error ? err.message : String(err);
-      setJob(hash, isCancelled ? null : { step: 'making', error });
+      const { limit } = err as { limit?: GuideLimit };
+      setJob(hash, isCancelled ? null : { step: 'making', error, ...(limit && { limit }) });
       return null;
     }
   };

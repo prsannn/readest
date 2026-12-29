@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { GuideLimit } from '@/services/analysis/guideModels';
 
 export type GuideStep = 'checking' | 'making';
 
@@ -6,6 +7,8 @@ export type GuideStep = 'checking' | 'making';
 export interface GuideJob {
   step: GuideStep;
   error?: string;
+  /** When the error is that no good model has room for it now. */
+  limit?: GuideLimit;
 }
 
 /** Its list of ideas, an idea or the question about it, or the end. */

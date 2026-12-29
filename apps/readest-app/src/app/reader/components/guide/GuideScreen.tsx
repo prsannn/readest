@@ -59,7 +59,7 @@ const GuideScreen: React.FC = () => {
   const _ = useTranslation();
   const router = useRouter();
   const { envConfig, appService } = useEnv();
-  const { open, setOpen, setView, setReading } = useGuideStore();
+  const { open, setJob, setOpen, setView, setReading } = useGuideStore();
   const hash = open?.hash ?? '';
   const book = useLibraryStore((s) => s.library.find((candidate) => candidate.hash === hash));
   const job = useGuideStore((s) => s.jobs[hash]);
@@ -71,7 +71,7 @@ const GuideScreen: React.FC = () => {
   const started = useRef('');
 
   // A guide that was being made is there once its job is gone.
-  const isMaking = job?.step === 'making';
+  const isMaking = job?.step === 'making' && !job.error;
   useEffect(() => {
     if (!appService || !book || isMaking) return;
     let isGone = false;
@@ -84,11 +84,12 @@ const GuideScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService, hash, isMaking]);
 
-  // One that was cut short, as when the app was closed, is made after all.
+  // One that was cut short, as when the app was closed, is made after all. So is one
+  // that ran into a limit, which may be over by now.
   useEffect(() => {
     if (loaded?.hash !== hash || loaded.saved || !book || started.current === hash) return;
     started.current = hash;
-    if (open?.from === 'library' && !job && wayOf(guide) === 'skim') {
+    if (open?.from === 'library' && (!job || job.limit) && wayOf(guide) === 'skim') {
       void makeGuide({ envConfig, book });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,11 +160,11 @@ const GuideScreen: React.FC = () => {
     }
     leave();
   };
-  const make = () => {
+  const make = (isLight?: boolean) => {
     const key = bookKeyOf(hash);
     const bookDoc = key ? useBookDataStore.getState().getBookData(key)?.bookDoc : undefined;
     void updateGuide(envConfig, hash, (current) => ({ ...current, way: 'skim' }));
-    void makeGuide({ envConfig, book, bookDoc: bookDoc ?? undefined });
+    void makeGuide({ envConfig, book, bookDoc: bookDoc ?? undefined, isLight });
   };
   const read = () => {
     if (!isMaking) {
@@ -171,18 +172,27 @@ const GuideScreen: React.FC = () => {
     }
     setOpen(null);
   };
+  /** Leaves it for later: the guide there was comes back, or else the book. */
+  const wait = () => {
+    setJob(hash, null);
+    if (!ideas) setOpen(null);
+  };
+  const showsMaking = !ideas || job?.step === 'making';
   const chapterOf = ({ at }: MapItem) =>
     at ? saved!.result.chapters.findLast((chapter) => chapter.at && chapter.at <= at)?.title : '';
 
   const content = () => {
-    if (!ideas || isMaking) {
+    if (!ideas || showsMaking) {
       return (
         <GuideMaking
           book={book}
           job={job}
           refusal={saved && !saved.result.map.length ? saved.result.typeReason : undefined}
-          isOld={!!saved}
-          onMake={make}
+          isOld={!!saved && !ideas}
+          hasGuide={!!ideas}
+          onMake={() => make()}
+          onMakeLight={() => make(true)}
+          onWait={wait}
           onStop={() => stopGuide(hash)}
           onRead={read}
         />
@@ -198,7 +208,7 @@ const GuideScreen: React.FC = () => {
           onEnd={() => setView('end')}
           onOpenBook={() => setOpen(null)}
           onGo={goTo}
-          onMakeAgain={make}
+          onMakeAgain={() => make()}
         />
       );
     }
@@ -241,7 +251,7 @@ const GuideScreen: React.FC = () => {
       />
     );
   };
-  const isPanel = typeof view === 'object' && view.isAsking && !!ideas && !isMaking;
+  const isPanel = typeof view === 'object' && view.isAsking && !showsMaking;
 
   return (
     <div

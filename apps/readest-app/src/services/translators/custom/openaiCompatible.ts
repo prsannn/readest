@@ -116,6 +116,8 @@ interface ChatOptions {
   abortSignal: AbortSignal;
   /** Asks for a JSON object (`response_format`) where the server allows it. */
   json?: boolean;
+  /** False when another model's answer is no help, and the refusal should be thrown. */
+  backup?: boolean;
   /** The shape Apple Intelligence generates its reply in (guided generation). */
   format?: OnDeviceLLMFormat;
   /** When provided, request SSE and publish the accumulated answer. */
@@ -127,7 +129,7 @@ interface ChatOptions {
 const requestChatText = async (config: CustomTranslator, options: ChatOptions): Promise<string> => {
   if (config.type === 'apple-intelligence') return generateOnDeviceText(config, options);
   const [{ generateText, streamText }] = await loadSDK();
-  const { json, format: _format, onText, onProgress, ...settings } = options;
+  const { json, backup: _backup, format: _format, onText, onProgress, ...settings } = options;
   const run = async (thinkingOff: boolean, jsonMode: boolean) => {
     const model = await createChatModel(config, {
       ...(thinkingOff && thinkingOffParams(config.baseUrl ?? '')),
@@ -202,7 +204,8 @@ export const generateChatText = async (
   config: CustomTranslator,
   options: ChatOptions,
 ): Promise<string> => {
-  const backup = config.type === 'apple-intelligence' ? null : backupOf(config);
+  const backup =
+    config.type === 'apple-intelligence' || options.backup === false ? null : backupOf(config);
   const key = `${config.apiKey}\n${config.model}`;
   try {
     if (!backup) return await requestChatText(config, options);

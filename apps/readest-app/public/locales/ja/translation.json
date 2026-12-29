@@ -3419,5 +3419,15 @@
   "Skim guide": "__STRING_NOT_TRANSLATED__",
   "Best read in full. {{reason}}": "__STRING_NOT_TRANSLATED__",
   "I couldn’t check if you can skim this book. {{reason}}": "__STRING_NOT_TRANSLATED__",
-  "I couldn’t check this one": "__STRING_NOT_TRANSLATED__"
+  "I couldn’t check this one": "__STRING_NOT_TRANSLATED__",
+  "A smaller AI made this guide, as yours was over its limit. Make it again later for a better one.": "__STRING_NOT_TRANSLATED__",
+  "Your AI is done for today": "__STRING_NOT_TRANSLATED__",
+  "Its free requests are used up until {{time}}.": "__STRING_NOT_TRANSLATED__",
+  "Your AI is busy": "__STRING_NOT_TRANSLATED__",
+  "It turned the book away for now.": "__STRING_NOT_TRANSLATED__",
+  "A smaller AI can make a guide now, but it will be rougher.": "__STRING_NOT_TRANSLATED__",
+  "A smaller AI can make a guide now, but it will be rougher. If you wait, open the book again later and the better one is made.": "__STRING_NOT_TRANSLATED__",
+  "Keep the one I have": "__STRING_NOT_TRANSLATED__",
+  "Wait for the better one": "__STRING_NOT_TRANSLATED__",
+  "Make a rougher one now": "__STRING_NOT_TRANSLATED__"
 }

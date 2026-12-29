@@ -214,21 +214,32 @@ export const loadSection = async (bookDoc: BookDoc, index: number): Promise<Sect
   return section;
 };
 
+/** An introduction is at least this long, in paragraphs; a list of contents is in short lines. */
+const MIN_FRONT_CHARS = 3_000;
+const MIN_FRONT_BLOCK_CHARS = 120;
+const isProse = ({ text, blocks }: SectionText) =>
+  text.length >= MIN_FRONT_CHARS && text.length / blocks.length >= MIN_FRONT_BLOCK_CHARS;
+
 /**
  * The sections up to the page at `location`, and where in the last one it
- * starts; without one, to the end of the book.
+ * starts; without one, to the end of the book. With `withFront`, an
+ * introduction before the first chapter too: of a book that argues it is part.
  */
 async function* readSections(
   bookDoc: BookDoc,
   location: string | undefined,
   from = 0,
+  withFront = false,
 ): AsyncGenerator<{ index: number; end: number; section: SectionText }> {
   const last = bookDoc.sections.length - 1;
   const current = location ? Math.min(XCFI.extractSpineIndex(location), last) : last;
   const isStory = await readsStory(bookDoc);
+  const first = bookDoc.sections.findIndex((_, index) => isStory(index));
   for (let index = from; index <= current; index++) {
-    if (!isStory(index)) continue;
+    const isFront = withFront && index < first && hasText(bookDoc.sections[index]!);
+    if (!isStory(index) && !isFront) continue;
     const section = await loadSection(bookDoc, index);
+    if (isFront && !isProse(section)) continue;
     const end = location && index === current ? section.offsetOf(location) : section.text.length;
     yield { index, end, section };
   }
@@ -262,9 +273,10 @@ export async function* readPassages(
   bookDoc: BookDoc,
   position: number,
   location?: string,
+  withFront = false,
 ): AsyncGenerator<XRayPassage> {
   const from = Math.max(0, Math.floor(position / SECTION_CHARS));
-  for await (const { index, end, section } of readSections(bookDoc, location, from)) {
+  for await (const { index, end, section } of readSections(bookDoc, location, from, withFront)) {
     let start = index === from ? Math.max(0, position % SECTION_CHARS) : 0;
     while (start < end) {
       const stop = passageEnd(section.text, start, end);

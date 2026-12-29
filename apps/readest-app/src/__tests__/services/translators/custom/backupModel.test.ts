@@ -108,6 +108,15 @@ describe('backup model', () => {
     expect(models()).toEqual([LITE, 'gemini-3.8-flash']);
   });
 
+  it('leaves the backup out when told to', async () => {
+    fetchMock.mockImplementation(async () => refusal(429, 'PerDay'));
+    const options = { system: 's', prompt: 'p', maxRetries: 0, backup: false };
+    const abortSignal = new AbortController().signal;
+    await expect(generateChatText(config(), { ...options, abortSignal })).rejects.toThrow(/daily/);
+    expect(models()).toEqual(['gemini-3.8-flash']);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
   it('does not switch models over a bad key or model name', async () => {
     fetchMock.mockImplementation(async () => refusal(404));
     await expect(ask()).rejects.toThrow();

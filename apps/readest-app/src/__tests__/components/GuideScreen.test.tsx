@@ -140,6 +140,34 @@ describe('GuideScreen', () => {
     expect(mocks.make).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the choice when the AI is over its limit, and keeps the guide there was', async () => {
+    const limit = { step: 'making', error: 'used up', limit: 'day' } as const;
+    await show({ way: 'skim', minutes: [12, 12] });
+    act(() => useGuideStore.getState().setJob('h', limit));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your AI is done for today');
+    click('Make a rougher one now');
+    expect(mocks.make.mock.calls[0]![0]).toMatchObject({ isLight: true });
+    await act(async () => click('Keep the one I have'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Trade feeds us.');
+  });
+
+  it('tries again when it is opened after a limit, and can be left for later', async () => {
+    mocks.load.mockResolvedValue(null);
+    useSettingsStore.setState({
+      settings: { guides: { h: { way: 'skim' } } } as unknown as SystemSettings,
+    });
+    useGuideStore.setState({
+      jobs: { h: { step: 'making', error: 'busy', limit: 'busy' } },
+      open: { hash: 'h', from: 'library', view: 'home' },
+    });
+    await act(async () => void render(<GuideScreen />));
+    expect(mocks.make).toHaveBeenCalledTimes(1);
+    click('Wait for the better one');
+    expect(useGuideStore.getState()).toMatchObject({ jobs: {}, open: null });
+    // It is still to be skimmed.
+    expect(guideNow().way).toBe('skim');
+  });
+
   it('says why there is none, and does not spoil a novel', async () => {
     mocks.load.mockResolvedValue({
       ...saved(),

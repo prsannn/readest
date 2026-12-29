@@ -116,6 +116,15 @@ describe('makeGuide', () => {
     expect(mocks.analyse).toHaveBeenCalledTimes(1);
   });
 
+  it('says when it was a limit, which leaves the small model, and asks that when told', async () => {
+    mocks.analyse.mockRejectedValueOnce(Object.assign(new Error('used up'), { limit: 'day' }));
+    await makeGuide(input('a'));
+    expect(job('a')).toEqual({ step: 'making', error: 'used up', limit: 'day' });
+    await makeGuide({ ...input('a'), isLight: true });
+    expect(mocks.analyse.mock.calls.map(([{ isLight }]) => !!isLight)).toEqual([false, true]);
+    expect(job('a')).toBeUndefined();
+  });
+
   it('says why it failed, and forgets the answers to an older guide', async () => {
     mocks.analyse.mockRejectedValueOnce(new Error('too slow'));
     await makeGuide(input('a'));

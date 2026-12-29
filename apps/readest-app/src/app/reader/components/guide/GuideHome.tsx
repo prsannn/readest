@@ -297,6 +297,13 @@ const GuideHome: React.FC<GuideHomeProps> = ({
         )}
 
         <footer className='mt-9 px-6'>
+          {saved.isLight && (
+            <p className='mb-3 text-sm leading-normal'>
+              {_(
+                'A smaller AI made this guide, as yours was over its limit. Make it again later for a better one.',
+              )}
+            </p>
+          )}
           <p className='text-base-content/75 text-sm leading-normal'>
             {_(
               'Made by an AI from the text of the book. Its quotes, numbers and pages were looked up in the book. The objections come from general knowledge and were not checked.',

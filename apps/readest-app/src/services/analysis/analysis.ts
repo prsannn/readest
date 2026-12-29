@@ -26,6 +26,7 @@ import { getDir } from '@/utils/book';
 import { stubTranslation as _ } from '@/utils/misc';
 import { BookIndex } from './bookIndex';
 import { Evidence, type Stretch } from './evidence';
+import { GuideWriter } from './guideModels';
 
 const REQUEST_TIMEOUT_MS = 300_000;
 // How late a timer fires after Android froze the app (see xray/extract.ts).
@@ -60,6 +61,8 @@ const MIN_PASSAGE_SHARE = 0.6;
  */
 const MIN_SHARE = 0.65;
 const MIN_SHARE_SEEN = 0.45;
+/** Another place is as good as the best when it holds this share of what that holds. */
+const GOOD_SHARE = 0.8;
 /** Below this the words are too different to tell, as in another language. */
 const MIN_EVIDENCE = 0.2;
 /** A line this short that doesn't end as a sentence is a heading. */
@@ -105,6 +108,9 @@ export interface Passage {
   endCfi: string;
   start: number;
   end: number;
+  /** Its first and last words. */
+  opens?: string;
+  closes?: string;
 }
 
 /** The picture of an idea. */
@@ -177,6 +183,9 @@ export interface SavedAnalysis {
   /** The length of the book's text. */
   chars: number;
   createdAt: number;
+  /** What wrote it, and whether that was the small model, for want of a better one. */
+  model?: string;
+  isLight?: boolean;
 }
 
 /** Whether a book is one this kind of map would spoil. */
@@ -280,7 +289,8 @@ export const collectBook = async (
   let pieces: string[] = [];
   let partStart = 0;
   let chars = 0;
-  for await (const { position, text, blocks: starts = [], cfiAt } of readPassages(bookDoc, 0)) {
+  const passages = readPassages(bookDoc, 0, undefined, true);
+  for await (const { position, text, blocks: starts = [], cfiAt } of passages) {
     signal.throwIfAborted();
     const section = Math.floor((position - 1) / SECTION_CHARS);
     const last = marks.at(-1);
@@ -517,11 +527,18 @@ const figureToText = (figure: Figure): string => {
   return figure.sides.map(({ title, points }) => `${title}: ${points.join(', ')}`).join(' | ');
 };
 
-export const analysisToText = ({ result, marks, chars }: SavedAnalysis): string => {
+const pagesToText = ({ opens, closes, ...pages }: Passage, chars: number) => {
+  const percent = (at: number) => Math.round((at / chars) * 100);
+  const words = opens && closes ? `. “${opens}…” to “…${closes}”` : '';
+  return `Pages: ${percent(pages.start)}% to ${percent(pages.end)}%, ${passageMinutes(pages)} min${words}`;
+};
+
+export const analysisToText = ({ result, marks, chars, model }: SavedAnalysis): string => {
   const where = (mark?: number) => (mark ? ` (${percentAt(marks, chars, mark)}%)` : '');
   const block = (title: string, lines: string[]) =>
     lines.length ? `${title}\n${lines.join('\n')}` : '';
   return [
+    model && `Made by ${model}`,
     `${result.type}: ${result.typeReason}`,
     [result.asks, result.core].filter(Boolean).join('\n'),
     block(
@@ -533,8 +550,7 @@ export const analysisToText = ({ result, marks, chars }: SavedAnalysis): string 
           m.quote ? `Quote: “${m.quote.text}”` : m.question && 'Quote: none found',
           m.proof && `Proof: ${m.proof}`,
           m.against && `Against: ${m.against}`,
-          m.read &&
-            `Pages: ${Math.round((m.read.start / chars) * 100)}%, ${passageMinutes(m.read)} min`,
+          m.read && pagesToText(m.read, chars),
           m.question && `Question: ${m.question}\n   Answer: ${m.answer ?? ''}`,
         ]
           .filter(Boolean)
@@ -614,6 +630,7 @@ const ask = async (
   signal: AbortSignal,
   json: boolean,
   timeoutMs = REQUEST_TIMEOUT_MS,
+  backup?: boolean,
 ): Promise<string> => {
   signal.throwIfAborted();
   // Our own controller, as in explainInContext, so a finished request's signal
@@ -636,9 +653,11 @@ const ask = async (
     const reply = await generateChatText(translator, {
       system,
       prompt,
-      maxRetries: 1,
+      // The next model is asked rather than the same one twice.
+      maxRetries: backup === false ? 0 : 1,
       abortSignal: controller.signal,
       json,
+      backup,
     });
     return stripReasoning(reply);
   } catch (err) {
@@ -679,7 +698,7 @@ const settle = async (
     const end = Math.min(endOf(marks, chars, to), start + most);
     // The words copied are surer than the mark, which can be miscounted.
     const opening = first && (index.find(first, start - MARK_CHARS, end) ?? index.find(first));
-    const opensAt = opening ? opening.start : start;
+    const opensAt = opening ? opening.start : openingAt(start);
     const longest = opensAt + Math.min(most, end - start + 2 * MARK_CHARS);
     const closing = last && index.find(last, opensAt, longest);
     return { start: opensAt, end: closing ? closing.end : opensAt + end - start };
@@ -730,12 +749,17 @@ const settle = async (
     const most = proof.share(alike.start, alike.end);
     const isTrusted = idea.seen ? MIN_SHARE_SEEN : MIN_SHARE;
     if (most < MIN_EVIDENCE || proof.share(own.start, own.end) >= most * isTrusted) continue;
-    const better = proof
-      .best(target, 3)
-      .find((at) =>
-        passages.every((p, k) => k === i || !p || p.end <= at.start || at.end <= p.start),
-      );
-    if (better) passages[i] = { start: openingAt(better.start), end: closingAt(better.end) };
+    // Rather one that is not another idea's already, but only if it is about as good.
+    const places = proof.best(target, 3);
+    const isFree = (at: Stretch) =>
+      passages.every((p, k) => {
+        const shared = p ? Math.min(p.end, at.end) - Math.max(p.start, at.start) : 0;
+        return k === i || shared < (at.end - at.start) / 3;
+      });
+    const good = proof.share(places[0]!.start, places[0]!.end) * GOOD_SHARE;
+    const better =
+      places.find((at) => proof.share(at.start, at.end) >= good && isFree(at)) ?? places[0]!;
+    passages[i] = { start: openingAt(better.start), end: closingAt(better.end) };
   }
   // The longest give way first when there are too many pages.
   const lengthOf = (passage: Stretch | null) => (passage ? passage.end - passage.start : 0);
@@ -757,6 +781,8 @@ const settle = async (
       end,
       cfi: await cfiAt(start, start + (sentence?.[0].length ?? SENTENCE_CHARS / 4)),
       endCfi: await cfiAt(end - 1),
+      opens: whole.slice(start, end).split(/\s+/, WORDS_SHOWN).join(' '),
+      closes: whole.slice(start, end).trim().split(/\s+/).slice(-WORDS_SHOWN).join(' '),
     };
   };
   const { left, map, ...rest } = draft;
@@ -793,6 +819,8 @@ const settle = async (
 };
 
 const SENTENCE_CHARS = 400;
+/** Of a passage at either end, to say in words where it is. */
+const WORDS_SHOWN = 10;
 
 /** Around a quotation, for the check: about a page on either side. */
 const CHECK_CHARS = 1_800;
@@ -911,10 +939,18 @@ interface AnalyseInput {
   book: Book;
   bookDoc: BookDoc;
   targetLang: string;
+  /** Written by the small model, whose limit is seldom reached. */
+  isLight?: boolean;
 }
 
 const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedAnalysis> => {
-  const { appService, translator, book, bookDoc, targetLang } = input;
+  const { appService, translator, book, bookDoc, targetLang, isLight } = input;
+  const writer = new GuideWriter(translator, isLight);
+  const write = (system: string, prompt: string, json: boolean) =>
+    writer.write(
+      (model) => ask(model, system, prompt, signal, json, REQUEST_TIMEOUT_MS, false),
+      (ms) => pause(ms, signal),
+    );
   const collected = await collectBook(bookDoc, signal);
   const { parts, marks, chars, text: whole } = collected;
   if (!chars) throw new Error(_('This book has no text to read. It may be a scan.'));
@@ -922,16 +958,13 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   if (parts.length > 1) {
     const notes: string[] = [];
     for (const part of parts) {
-      notes.push(await ask(translator, buildNotesPrompt(), part, signal, false));
+      notes.push(await write(buildNotesPrompt(), part, false));
       await pause(PART_PAUSE_MS, signal);
     }
     prompt = notes.join('\n\n');
   }
   const system = buildAnalysisPrompt(targetLang, { marks: marks.length, chars });
-  const draft = await parseAnalysis(
-    await ask(translator, system, prompt, signal, true),
-    marks.length,
-  );
+  const draft = await parseAnalysis(await write(system, prompt, true), marks.length);
   if (!draft) throw new Error(_('The AI provider returned an incomplete entry.'));
   const index = new BookIndex(whole);
   const evidence = new Evidence(whole);
@@ -940,7 +973,7 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
     try {
       const system = buildCheckPrompt(targetLang, passageLength(chars, draft.map.length));
       checked = await check(draft, collected, index, evidence, (pages) =>
-        ask(translator, system, pages, signal, true),
+        write(system, pages, true),
       );
     } catch (err) {
       signal.throwIfAborted();
@@ -950,7 +983,8 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   }
   const result = await settle(checked, collected, index, evidence);
   signal.throwIfAborted();
-  const saved: SavedAnalysis = { result, marks, chars, createdAt: Date.now() };
+  const { model } = writer;
+  const saved: SavedAnalysis = { result, marks, chars, createdAt: Date.now(), model, isLight };
   await appService.writeFile(getAnalysisFilename(book), 'Books', JSON.stringify(saved));
   return saved;
 };
