@@ -29,7 +29,6 @@ import { BookIndex } from './bookIndex';
 import { Evidence, type Stretch } from './evidence';
 import { type GuideTry, GuideWriter } from './guideModels';
 
-const REQUEST_TIMEOUT_MS = 300_000;
 // How late a timer fires after Android froze the app (see xray/extract.ts).
 const FROZEN_MS = 10_000;
 /** How far apart the marks are, about a page and a half. */
@@ -646,54 +645,6 @@ const pause = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', abort, { once: true });
   });
 
-const ask = async (
-  translator: CustomTranslator,
-  system: string,
-  prompt: string,
-  signal: AbortSignal,
-  json: boolean,
-  timeoutMs = REQUEST_TIMEOUT_MS,
-  backup?: boolean,
-): Promise<string> => {
-  signal.throwIfAborted();
-  // Our own controller, as in explainInContext, so a finished request's signal
-  // never fires into tauriFetch.
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  let timer: ReturnType<typeof setTimeout>;
-  // A reader who switches apps during a long request freezes this one; the
-  // reply may be waiting when the timer fires late, so it waits again.
-  const wait = () => {
-    const due = Date.now() + timeoutMs;
-    timer = setTimeout(() => {
-      if (Date.now() - due > FROZEN_MS) wait();
-      else abort();
-    }, timeoutMs);
-  };
-  wait();
-  signal.addEventListener('abort', abort, { once: true });
-  try {
-    const reply = await generateChatText(translator, {
-      system,
-      prompt,
-      // The next model is asked rather than the same one twice.
-      maxRetries: backup === false ? 0 : 1,
-      abortSignal: controller.signal,
-      json,
-      backup,
-      isWhole: backup === false,
-    });
-    return stripReasoning(reply);
-  } catch (err) {
-    if (signal.aborted) throw cancelled();
-    if (controller.signal.aborted) throw new Error(_('The AI took too long to answer.'));
-    throw err;
-  } finally {
-    clearTimeout(timer!);
-    signal.removeEventListener('abort', abort);
-  }
-};
-
 /** How long the pages of one idea should be, going by the length of the book and its ideas. */
 const passageLength = (chars: number, ideas: number) =>
   Math.min(((maxPassageMarks(chars) * MARK_CHARS) / ideas) * 0.8, MAX_PASSAGE_CHARS);
@@ -1062,13 +1013,66 @@ const check = async (
   };
 };
 
+/** Asks one model for a JSON object, and waits for it no longer than `timeoutMs`. */
 export const askForJson = async (
   translator: CustomTranslator,
   system: string,
   prompt: string,
   signal: AbortSignal,
-  timeoutMs?: number,
-) => readJson(await ask(translator, system, prompt, signal, true, timeoutMs));
+  timeoutMs: number,
+) => {
+  signal.throwIfAborted();
+  // Our own controller, as in explainInContext, so a finished request's signal
+  // never fires into tauriFetch.
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  let timer: ReturnType<typeof setTimeout>;
+  // A reader who switches apps during a long request freezes this one; the
+  // reply may be waiting when the timer fires late, so it waits again.
+  const wait = () => {
+    const due = Date.now() + timeoutMs;
+    timer = setTimeout(() => {
+      if (Date.now() - due > FROZEN_MS) wait();
+      else abort();
+    }, timeoutMs);
+  };
+  wait();
+  signal.addEventListener('abort', abort, { once: true });
+  try {
+    const reply = await generateChatText(translator, {
+      system,
+      prompt,
+      maxRetries: 1,
+      abortSignal: controller.signal,
+      json: true,
+      // Nobody asked for it, so nobody is to be told that another model answered.
+      backup: false,
+    });
+    return await readJson(stripReasoning(reply));
+  } catch (err) {
+    if (signal.aborted) throw cancelled();
+    if (controller.signal.aborted) throw new Error(_('The AI took too long to answer.'));
+    throw err;
+  } finally {
+    clearTimeout(timer!);
+    signal.removeEventListener('abort', abort);
+  }
+};
+
+/** How the making of a guide is getting on. */
+export interface GuideProgress {
+  step: 'reading' | 'checking';
+  /** The models at work, the last one asked last; none while all are busy. */
+  models: string[];
+  /** The ideas found so far. */
+  titles: string[];
+}
+
+/** The titles of the ideas in a reply that is still being written. */
+const titlesIn = (reply: string) =>
+  [...reply.matchAll(/"title"\s*:\s*("(?:[^"\\]|\\.)*")\s*,\s*"explain"/g)].map(
+    ([, title]) => JSON.parse(title!) as string,
+  );
 
 interface AnalyseInput {
   appService: AppService;
@@ -1078,11 +1082,17 @@ interface AnalyseInput {
   targetLang: string;
   /** Written by the small model, whose limit is seldom reached. */
   isLight?: boolean;
+  onProgress?: (progress: GuideProgress) => void;
 }
 
 const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedAnalysis> => {
-  const { appService, translator, book, bookDoc, targetLang, isLight } = input;
+  const { appService, translator, book, bookDoc, targetLang, isLight, onProgress } = input;
   const writer = new GuideWriter(translator, isLight);
+  let progress: GuideProgress = { step: 'reading', models: [], titles: [] };
+  const show = (change: Partial<GuideProgress>) => {
+    progress = { ...progress, ...change };
+    onProgress?.(progress);
+  };
   /** With `read`, an answer it makes nothing of is passed over for the next model's. */
   const write = <T = string>(
     system: string,
@@ -1090,15 +1100,33 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
     json: boolean,
     read = async (reply: string) => reply as T | null,
   ) =>
-    writer.write(
-      async (model) => {
-        const reply = await ask(model, system, prompt, signal, json, REQUEST_TIMEOUT_MS, false);
-        const answer = await read(reply);
+    writer.write({
+      request: async (model, { signal, onText }) => {
+        const reply = await generateChatText(model, {
+          system,
+          prompt,
+          // The next model is asked rather than the same one twice.
+          maxRetries: 0,
+          backup: false,
+          abortSignal: signal,
+          json,
+          isWhole: true,
+          effort: 'medium',
+          onText: (text) => {
+            onText();
+            const titles = titlesIn(text);
+            // Never fewer than were shown, when another model begins anew.
+            if (titles.length > progress.titles.length) show({ titles });
+          },
+        });
+        const answer = await read(stripReasoning(reply));
         if (!answer) throw new AnswerError(_('The answer could not be read.'));
         return answer;
       },
-      (ms) => pause(ms, signal),
-    );
+      signal,
+      pause: (ms) => pause(ms, signal),
+      onAsked: (models) => show({ models }),
+    });
   const collected = await collectBook(bookDoc, signal);
   const { parts, marks, chars, text: whole } = collected;
   if (!chars) throw new Error(_('This book has no text to read. It may be a scan.'));
@@ -1119,6 +1147,7 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   let dropped: string[] | undefined;
   let unchecked: string | undefined;
   if (draft.map.length) {
+    show({ step: 'checking', titles: draft.map.map(({ title }) => title) });
     try {
       const system = buildCheckPrompt(targetLang, passageLength(chars, draft.map.length));
       ({ draft: checked, dropped } = await check(draft, collected, index, evidence, (pages) =>

@@ -270,7 +270,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
         ))}
       </div>
       <div className='relative -mt-10 px-5 pt-5'>
-        <div ref={lines} className='grid'>
+        <div ref={lines} className='grid grid-cols-1'>
           {books.map((book, i) => (
             <BookLine
               key={book.hash}

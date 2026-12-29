@@ -6,7 +6,7 @@ import type { CustomTranslator } from '@/types/translation';
 import type { OnDeviceLLMFormat } from '@/utils/bridge';
 import { eventDispatcher } from '@/utils/event';
 import { stubTranslation as _ } from '@/utils/misc';
-import { noteResponse } from '@/store/aiUsageStore';
+import { noteAborted, noteResponse } from '@/store/aiUsageStore';
 import { AnswerError, isDailyLimit, isTurnedAway, toPlainError } from './aiErrors';
 import { isGemini, SMALL_GEMINI_MODEL } from './gemini';
 import { ErrorCodes, TranslationContext, TranslationProvider } from '../types';
@@ -83,7 +83,13 @@ const fetchFor = (config: CustomTranslator): typeof fetch => {
   const send = getAIFetch();
   if (!isGemini(config)) return send;
   return async (input, init) => {
-    const response = await send(input, init);
+    let response: Response;
+    try {
+      response = await send(input, init);
+    } catch (err) {
+      if (init?.signal?.aborted) noteAborted(config);
+      throw err;
+    }
     // Counting must not cost the answer.
     await noteResponse(config, response).catch(() => {});
     return response;
@@ -132,6 +138,8 @@ interface ChatOptions {
   json?: boolean;
   /** Refuses an answer that was cut off, stopped or empty. */
   isWhole?: boolean;
+  /** How hard Gemini is to think, for as long as it is not told not to. */
+  effort?: 'low' | 'medium';
   /** False when another model's answer is no help, and the refusal should be thrown. */
   backup?: boolean;
   /** The shape Apple Intelligence generates its reply in (guided generation). */
@@ -148,30 +156,37 @@ const requestChatText = async (config: CustomTranslator, options: ChatOptions): 
   const {
     json,
     isWhole,
+    effort,
     backup: _backup,
     format: _format,
     onText,
     onProgress,
     ...settings
   } = options;
+  const checkWhole = (text: string, finishReason?: string) => {
+    if (!isWhole) return;
+    if (finishReason === 'length') {
+      throw new AnswerError(_('The answer was cut off: it ran out of room.'));
+    }
+    if (finishReason === 'content-filter') {
+      throw new AnswerError(_('The AI service’s own filter stopped the answer.'));
+    }
+    if (!text.trim()) throw new AnswerError(_('The answer came back empty.'));
+  };
   const run = async (thinkingOff: boolean, jsonMode: boolean) => {
     const model = await createChatModel(config, {
+      ...(effort && isGemini(config) && { reasoning_effort: effort }),
       ...(thinkingOff && thinkingOffParams(config.baseUrl ?? '')),
       ...(jsonMode && { response_format: { type: 'json_object' } }),
     });
     const args = { ...settings, model, temperature: config.temperature };
     if (!onText) {
       const { text, finishReason } = await generateText(args);
-      if (isWhole && finishReason === 'length') {
-        throw new AnswerError(_('The answer was cut off: it ran out of room.'));
-      }
-      if (isWhole && finishReason === 'content-filter') {
-        throw new AnswerError(_('The AI service’s own filter stopped the answer.'));
-      }
-      if (isWhole && !text.trim()) throw new AnswerError(_('The answer came back empty.'));
+      checkWhole(text, finishReason);
       return text;
     }
     let text = '';
+    let finishReason: string | undefined;
     // textStream omits error events, including a rejected thinking parameter.
     for await (const part of streamText(args).fullStream) {
       if (part.type === 'error') {
@@ -189,6 +204,7 @@ const requestChatText = async (config: CustomTranslator, options: ChatOptions): 
       }
       settings.abortSignal.throwIfAborted();
       if (part.type === 'abort') throw new DOMException('Aborted', 'AbortError');
+      if (part.type === 'finish') finishReason = part.finishReason;
       onProgress?.(part.type);
       if (part.type === 'text-delta') {
         text += part.text;
@@ -196,6 +212,7 @@ const requestChatText = async (config: CustomTranslator, options: ChatOptions): 
       }
     }
     settings.abortSignal.throwIfAborted();
+    checkWhole(text, finishReason);
     return text;
   };
   const key = `${config.baseUrl}\n${config.model}`;
@@ -250,13 +267,13 @@ export const generateChatText = async (
         // A backup that can't answer at all, say as it was retired, explains nothing.
         throw isTurnedAway(backupErr) ? backupErr : err;
       }
-      pausedUntil.set(
-        key,
-        Date.now() + (isDailyLimit(err) ? DAILY_LIMIT_PAUSE_MS : LIMIT_PAUSE_MS),
-      );
+      const isUsedUp = isDailyLimit(err);
+      pausedUntil.set(key, Date.now() + (isUsedUp ? DAILY_LIMIT_PAUSE_MS : LIMIT_PAUSE_MS));
       eventDispatcher.dispatch('toast', {
         type: 'info',
-        message: _('Your AI model is over its limit or busy, so Gemini Flash-Lite answered.'),
+        message: isUsedUp
+          ? _('Your model’s requests for today are used up, so Gemini Flash-Lite answered.')
+          : _('Your model is busy, so Gemini Flash-Lite answered. It is not your daily limit.'),
       });
       return text;
     }

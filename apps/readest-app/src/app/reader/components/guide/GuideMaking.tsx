@@ -38,14 +38,36 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
 }) => {
   const _ = useTranslation();
   const isMaking = !!job && !job.error;
-  /** The models that failed, when it was not only for want of room. */
-  const tries = job?.limit ? undefined : job?.tries;
+  /** The models that failed, unless all are used up, which one sentence says. */
+  const tries = job?.limit === 'day' ? undefined : job?.tries;
+  const isUsedUp = tries?.some(({ limit }) => limit === 'day');
+  const notTheLimit = isUsedUp ? '' : _('This is not your daily limit.');
+  const progress = isMaking ? job.progress : undefined;
+  const titles = progress?.titles ?? [];
+  /** Which model is at it, and what became of the one before. */
+  const atWork = () => {
+    if (!progress) return '';
+    const [name, slow] = progress.models.map(modelName).reverse();
+    if (!name) return _('All of them are busy. They are asked again in a minute.');
+    if (progress.step === 'checking') {
+      return _('Each idea is held against the pages it comes from.');
+    }
+    return slow
+      ? _('{{slow}} is slow, so {{name}} is reading it too.', { slow, name })
+      : _('{{name}} is reading it.', { name });
+  };
   const texts = (): [string, string] => {
     if (isMaking) {
-      return [
-        _('Reading the whole book for you'),
-        _('It takes a few minutes. You can start reading meanwhile, but keep the app open.'),
-      ];
+      const wait = titles.length
+        ? _('Keep the app open until it is done.')
+        : _('It takes a few minutes. You can start reading meanwhile, but keep the app open.');
+      const title =
+        progress?.step === 'checking'
+          ? _('Checking it')
+          : titles.length
+            ? _('Writing your guide')
+            : _('Reading the whole book for you');
+      return [title, `${atWork()} ${wait}`.trim()];
     }
     if (job?.error === NO_AI) {
       return [
@@ -61,7 +83,10 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
               _('Your AI is done for today'),
               _('Its free requests are used up until {{time}}.', { time }),
             ]
-          : [_('Your AI is busy'), _('It turned the book away for now.')];
+          : [
+              _('Your AI is busy'),
+              `${_('It turned the book away for now, or took too long.')} ${notTheLimit}`.trim(),
+            ];
       const choice = hasGuide
         ? _('A smaller AI can make a guide now, but it will be rougher.')
         : _(
@@ -71,11 +96,7 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
     }
     if (tries) {
       const why = _('Each model was asked, and none could write the guide.');
-      const isLimit = tries.some(({ limit }) => limit === 'day');
-      return [
-        _('That didn’t work'),
-        isLimit ? why : `${why} ${_('This is not your daily limit.')}`,
-      ];
+      return [_('That didn’t work'), `${why} ${notTheLimit}`.trim()];
     }
     if (job?.error) return [_('That didn’t work'), _(job.error)];
     if (refusal) return [_('Just read this one'), refusal];
@@ -87,6 +108,7 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
     ];
   };
   const [title, text] = texts();
+  const isList = !!tries || titles.length > 0;
   const buttons = (): [string, () => void][] => {
     if (isMaking)
       return [
@@ -110,31 +132,46 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
     ];
   };
   return (
-    <div className='mx-auto flex min-h-0 w-full max-w-xl grow flex-col overflow-y-auto px-6 pb-6 pt-7'>
-      <div className={clsx('flex justify-center', tries ? 'pb-6' : 'pb-9 pt-10')}>
-        <BoundBook
-          book={book}
-          className={clsx(tries ? 'w-22' : 'w-39', isMaking && 'guide-breath')}
-        />
+    <div className='mx-auto flex min-h-0 w-full max-w-xl grow flex-col pb-6'>
+      <div className='min-h-0 grow overflow-y-auto px-6 pt-7'>
+        <div className={clsx('flex justify-center', isList ? 'pb-6' : 'pb-9 pt-10')}>
+          <BoundBook
+            book={book}
+            className={clsx(isList ? 'w-22' : 'w-39', isMaking && 'guide-breath')}
+          />
+        </div>
+        <h1 className='text-display text-[2.625rem]'>{title}</h1>
+        <p className='text-base-content/85 mt-3.5 leading-normal' role='status'>
+          {text}
+        </p>
+        {tries && (
+          <ul className='border-base-content/15 eink:border-base-content mt-6 border-t text-sm'>
+            {tries.map(({ model, reason }) => (
+              <li
+                key={model}
+                className='border-base-content/15 eink:border-base-content flex gap-4 border-b py-3'
+              >
+                <span className='text-label w-24 shrink-0 leading-5'>{modelName(model)}</span>
+                <span>{_(reason)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {titles.length > 0 && (
+          <ol className='border-base-content/15 eink:border-base-content mt-6 border-t'>
+            {titles.map((title, i) => (
+              <li
+                key={i}
+                className='guide-in border-base-content/15 eink:border-base-content flex items-baseline gap-4 border-b py-3 leading-snug'
+              >
+                <span className='text-label text-base-content/75 w-4 shrink-0'>{i + 1}</span>
+                <span>{title}</span>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-      <h1 className='text-display text-[2.625rem]'>{title}</h1>
-      <p className='text-base-content/85 mt-3.5 leading-normal' role='status'>
-        {text}
-      </p>
-      {tries && (
-        <ul className='border-base-content/15 eink:border-base-content mt-6 border-t text-sm'>
-          {tries.map(({ model, reason }) => (
-            <li
-              key={model}
-              className='border-base-content/15 eink:border-base-content flex gap-4 border-b py-3'
-            >
-              <span className='text-label w-24 shrink-0 leading-5'>{modelName(model)}</span>
-              <span>{_(reason)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className='mt-auto flex flex-col gap-1.5 pt-8'>
+      <div className='flex shrink-0 flex-col gap-1.5 px-6 pt-4'>
         {buttons().map(([label, onClick], i) => (
           <button
             key={label}

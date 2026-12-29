@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { chatMock, passagesMock } = vi.hoisted(() => ({ chatMock: vi.fn(), passagesMock: vi.fn() }));
 vi.mock('@/services/translators/custom/openaiCompatible', async (importOriginal) => {
@@ -25,7 +25,9 @@ import {
   parseAnalysis,
   runningAnalysis,
   type BookMark,
+  type GuideProgress,
 } from '@/services/analysis/analysis';
+import { useAIUsageStore } from '@/store/aiUsageStore';
 import type { Book } from '@/types/book';
 import type { BookDoc } from '@/libs/document';
 import type { AppService } from '@/types/system';
@@ -681,6 +683,9 @@ describe('a guide', () => {
         ...extra,
       });
     const asked = () => chatMock.mock.calls.map(([{ model }]) => model);
+    beforeEach(() =>
+      useAIUsageStore.setState({ usage: { day: '', used: {}, limits: {}, trouble: {} } }),
+    );
 
     it('is another full one when the chosen one is over its limit, and stays that', async () => {
       chatMock
@@ -750,6 +755,91 @@ describe('a guide', () => {
       const { type: _type, ...rest } = JSON.parse(reply(idea()));
       chatMock.mockResolvedValue(JSON.stringify(rest));
       expect((await start()).result.map).toHaveLength(1);
+    });
+
+    describe('when it takes its time', () => {
+      beforeEach(() => void vi.useFakeTimers());
+      afterEach(() => void vi.useRealTimers());
+      /** Never answers, and says so when it is given up on. */
+      const hang = (_config: unknown, { abortSignal }: { abortSignal: AbortSignal }) =>
+        new Promise<string>((_resolve, reject) =>
+          abortSignal.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))),
+        );
+      const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+
+      it('gets company after a minute, and the first whole answer counts', async () => {
+        chatMock.mockImplementationOnce(hang).mockResolvedValue(reply(idea()));
+        const seen: GuideProgress[] = [];
+        const made = start({ onProgress: (progress: GuideProgress) => seen.push(progress) });
+        await wait(50);
+        expect(asked()).toEqual(['gemini-3.8-flash']);
+        await wait(15);
+        const saved = await made;
+        expect(saved.model).toBe('gemini-3.6-flash');
+        expect(analysisToText(saved)).toContain('gemini-3.8-flash (It took longer.)');
+        expect(chatMock.mock.calls[0]![1].abortSignal.aborted).toBe(true);
+        expect(seen.map(({ models }) => models)).toContainEqual([
+          'gemini-3.8-flash',
+          'gemini-3.6-flash',
+        ]);
+        expect(seen.at(-1)).toMatchObject({ step: 'checking', models: ['gemini-3.6-flash'] });
+        // The next guide starts with one that is not known to be slow.
+        chatMock.mockClear();
+        await start();
+        expect(asked()[0]).toBe('gemini-3.6-flash');
+      });
+
+      it('is left alone once it is answering, and its ideas can be seen coming', async () => {
+        const whole = reply(idea(), idea({ title: 'A "second" one' }));
+        chatMock
+          .mockImplementationOnce(async (_config, { onText }) => {
+            await new Promise((resolve) => setTimeout(resolve, 40_000));
+            for (const share of [0.55, 1]) {
+              onText(whole.slice(0, whole.length * share));
+              await new Promise((resolve) => setTimeout(resolve, 40_000));
+            }
+            return whole;
+          })
+          .mockResolvedValue('{}');
+        const titles: string[][] = [];
+        const made = start({
+          onProgress: (progress: GuideProgress) => titles.push(progress.titles),
+        });
+        await wait(130);
+        await made;
+        expect(asked()).toEqual(['gemini-3.8-flash', 'gemini-3.8-flash']);
+        expect(titles).toContainEqual(['Trade feeds people']);
+        expect(titles.at(-1)).toEqual(['Trade feeds people', 'A "second" one']);
+      });
+
+      it('gives way when it stops halfway, and is named as slow when none answers', async () => {
+        chatMock
+          .mockImplementationOnce((config, options) => {
+            options.onText('{');
+            return hang(config, options);
+          })
+          .mockImplementation(hang);
+        const failed = start().catch((err) => err);
+        await wait(70);
+        expect(asked()).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash']);
+        await wait(400);
+        const error = await failed;
+        expect(asked()).toHaveLength(3);
+        expect(error.limit).toBe('busy');
+        expect(error.tries.map(({ reason }: { reason: string }) => reason)).toEqual(
+          Array(3).fill('It took too long to answer.'),
+        );
+      });
+
+      it('is given up on when the reader stops it', async () => {
+        chatMock.mockImplementation(hang);
+        const failed = expect(start()).rejects.toMatchObject({ name: 'AbortError' });
+        await wait(70);
+        runningAnalysis('m')!.cancel();
+        await failed;
+        for (const [, { abortSignal }] of chatMock.mock.calls)
+          expect(abortSignal.aborted).toBe(true);
+      });
     });
 
     it('is asked again after a minute when all are busy', async () => {

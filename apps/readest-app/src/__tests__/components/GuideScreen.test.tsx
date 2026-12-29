@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({
   goTo: vi.fn(),
   dispatch: vi.fn(),
   updateBooks: vi.fn(),
+  keepAwake: vi.fn(),
 }));
+vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: mocks.keepAwake }));
 const appService = vi.hoisted(() => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({
@@ -145,10 +147,47 @@ describe('GuideScreen', () => {
     await show({ way: 'skim', minutes: [12, 12] });
     act(() => useGuideStore.getState().setJob('h', limit));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your AI is done for today');
+    const slow = {
+      model: 'gemini-3-flash-preview',
+      limit: 'busy',
+      reason: 'It took too long.',
+    } as const;
+    act(() => useGuideStore.getState().setJob('h', { ...limit, limit: 'busy', tries: [slow] }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your AI is busy');
+    expect(screen.getByRole('status').textContent).toContain('This is not your daily limit.');
+    expect(screen.getByRole('listitem').textContent).toBe('3 FlashIt took too long.');
     click('Make a rougher one now');
     expect(mocks.make.mock.calls[0]![0]).toMatchObject({ isLight: true });
     await act(async () => click('Keep the one I have'));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Trade feeds us.');
+  });
+
+  it('shows who is reading the book, and the ideas as they are written', async () => {
+    await show({ way: 'skim', minutes: [12, 12] });
+    const at = (progress: object) =>
+      act(() =>
+        useGuideStore.getState().setJob('h', {
+          step: 'making',
+          progress: { step: 'reading', models: ['gemini-3.8-flash'], titles: [], ...progress },
+        }),
+      );
+    const says = () => screen.getByRole('status').textContent;
+    at({});
+    expect(says()).toContain('3.8 Flash is reading it.');
+    at({ models: ['gemini-3.8-flash', 'gemini-3.6-flash'] });
+    expect(says()).toContain('3.8 Flash is slow, so 3.6 Flash is reading it too.');
+    at({ models: [] });
+    expect(says()).toContain('All of them are busy.');
+    at({ titles: ['Trade feeds us.', 'War does not.'] });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Writing your guide');
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '1Trade feeds us.',
+      '2War does not.',
+    ]);
+    // The screen going dark would stop it.
+    expect(mocks.keepAwake.mock.lastCall![0]).toBe(true);
+    at({ step: 'checking', titles: ['Trade feeds us.'] });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Checking it');
   });
 
   it('says what went wrong with each model, and that it is not the limit', async () => {

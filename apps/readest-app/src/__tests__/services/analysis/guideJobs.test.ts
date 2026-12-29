@@ -125,6 +125,25 @@ describe('makeGuide', () => {
     expect(job('a')).toBeUndefined();
   });
 
+  it('says how it is getting on, but not once it was stopped', async () => {
+    const progress = { step: 'reading', models: ['m'], titles: [] };
+    let report = (_progress: unknown) => {};
+    let done = (_saved: unknown) => {};
+    mocks.analyse.mockImplementation(({ onProgress }) => {
+      report = onProgress;
+      return new Promise((resolve) => (done = resolve));
+    });
+    const made = makeGuide(input('a'));
+    await vi.waitFor(() => expect(mocks.analyse).toHaveBeenCalled());
+    report(progress);
+    expect(job('a')).toEqual({ step: 'making', progress });
+    stopGuide('a');
+    report(progress);
+    expect(job('a')).toBeUndefined();
+    done(saved);
+    await made;
+  });
+
   it('says which models were asked, and why none would do', async () => {
     const tries = [{ model: 'm', reason: 'busy' }];
     mocks.analyse.mockRejectedValueOnce(

@@ -134,6 +134,9 @@ export const makeGuide = async (
         bookDoc,
         targetLang,
         isLight,
+        onProgress: (progress) => {
+          if (useGuideStore.getState().jobs[hash]) setJob(hash, { step: 'making', progress });
+        },
       });
       await keepMinutes(envConfig, hash, saved);
       setJob(hash, null);

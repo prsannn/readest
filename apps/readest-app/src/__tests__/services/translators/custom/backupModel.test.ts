@@ -70,6 +70,50 @@ describe('backup model', () => {
     expect(toastMock).toHaveBeenCalledTimes(1);
   });
 
+  it('says whether the chosen model was busy or over its limit', async () => {
+    const said = () => toastMock.mock.calls.at(-1)![1].message;
+    fetchMock.mockResolvedValueOnce(refusal(503)).mockResolvedValueOnce(reply('ok'));
+    await ask();
+    expect(said()).toMatch(/busy.*not your daily limit/);
+    __resetBackupModelForTests();
+    fetchMock.mockResolvedValueOnce(refusal(429, 'PerDay')).mockResolvedValueOnce(reply('ok'));
+    await ask();
+    expect(said()).toMatch(/for today are used up/);
+  });
+
+  it('streams an answer, with how hard to think about it, and still says when it is cut off', async () => {
+    const chunk = (delta: object, finish_reason: string | null = null) =>
+      `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 'm', choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    const stream = (finish: string) =>
+      new Response(
+        chunk({ role: 'assistant', content: 'One ' }) +
+          chunk({ content: 'two' }) +
+          chunk({}, finish) +
+          'data: [DONE]\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    const texts: string[] = [];
+    const run = () =>
+      generateChatText(config(), {
+        system: 's',
+        prompt: 'p',
+        maxRetries: 0,
+        isWhole: true,
+        effort: 'low',
+        onText: (text) => void texts.push(text),
+        abortSignal: new AbortController().signal,
+      });
+    fetchMock.mockImplementation(async () => stream('stop'));
+    expect(await run()).toBe('One two');
+    expect(texts).toEqual(['One ', 'One two']);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toMatchObject({
+      stream: true,
+      reasoning_effort: 'low',
+    });
+    fetchMock.mockImplementation(async () => stream('length'));
+    await expect(run()).rejects.toThrow('ran out of room');
+  });
+
   it('goes straight to the backup for a while, then tries the main model again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

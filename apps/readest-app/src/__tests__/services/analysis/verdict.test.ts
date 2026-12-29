@@ -74,6 +74,8 @@ describe('judgeBook', () => {
     reply({});
     await judgeBook(gemini, bookDoc, 'en', signal);
     expect(models()).toEqual(['gemini-3.5-flash-lite']);
+    // Nothing the reader asked for, so nothing to tell them of.
+    expect(chatMock.mock.calls[0]![1].backup).toBe(false);
     chatMock.mockRejectedValueOnce(new Error('gone'));
     expect(await judgeBook(gemini, bookDoc, 'en', signal)).toMatchObject({ way: 'skim' });
     expect(models().slice(1)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);

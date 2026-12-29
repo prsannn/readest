@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { noteResponse, usageOf, useAIUsageStore } from '@/store/aiUsageStore';
+import {
+  isUnready,
+  noteAborted,
+  noteResponse,
+  noteTrouble,
+  troubleOf,
+  usageOf,
+  useAIUsageStore,
+} from '@/store/aiUsageStore';
 import type { CustomTranslator } from '@/types/translation';
 
 const gemini = (model = 'gemini-3.8-flash', apiKey = 'k') =>
@@ -29,7 +37,7 @@ const usage = (config = gemini(), now?: Date) =>
 
 beforeEach(() => {
   localStorage.clear();
-  useAIUsageStore.setState({ usage: { day: '', used: {}, limits: {} } });
+  useAIUsageStore.setState({ usage: { day: '', used: {}, limits: {}, trouble: {} } });
 });
 
 describe('aiUsageStore', () => {
@@ -44,7 +52,7 @@ describe('aiUsageStore', () => {
     // It is still there when the app starts again, without the key.
     const stored = localStorage.getItem('aiUsage')!;
     expect(JSON.parse(stored).used).toEqual(useAIUsageStore.getState().usage.used);
-    expect(stored).not.toContain('"k');
+    expect(stored).not.toContain('"k/');
   });
 
   it('starts anew at midnight in California', async () => {
@@ -72,6 +80,31 @@ describe('aiUsageStore', () => {
   it('claims no limit once more was answered than the free one, as on a paid plan', async () => {
     for (let i = 0; i < 21; i++) await noteResponse(gemini(), ok());
     expect(usage()).toEqual({ used: 21 });
+  });
+
+  it('counts a request given up on, which Google has had', () => {
+    noteTrouble(gemini(), 'slow');
+    noteAborted(gemini());
+    expect(usage().used).toBe(1);
+    expect(isUnready(gemini())).toBe(true);
+  });
+
+  it('remembers for a while which model was busy or slow, until it answers', async () => {
+    const at = new Date('2026-12-29T16:00:00Z');
+    const later = (minutes: number) => new Date(at.getTime() + minutes * 60_000);
+    const trouble = (now: Date) => troubleOf(useAIUsageStore.getState().usage, gemini(), now);
+    await noteResponse(gemini(), new Response('', { status: 503 }), at);
+    expect(trouble(later(5))).toEqual({ at: at.getTime(), kind: 'busy' });
+    expect(isUnready(gemini(), later(5))).toBe(true);
+    expect(isUnready(gemini(), later(20))).toBe(false);
+    expect(trouble(later(90))).toBeUndefined();
+    noteTrouble(gemini(), 'slow', later(6));
+    expect(trouble(later(7))?.kind).toBe('slow');
+    await noteResponse(gemini(), ok(), later(8));
+    expect(trouble(later(9))).toBeUndefined();
+    expect(isUnready(gemini(), later(9))).toBe(false);
+    await noteResponse(gemini(), refusal(PER_DAY, '20'), later(10));
+    expect(isUnready(gemini(), later(60))).toBe(true);
   });
 
   it('leaves other services alone', async () => {

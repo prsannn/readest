@@ -1233,6 +1233,9 @@ over the reader; one that is worth its whole length opens at its page. The state
   when the idea's own words and numbers stand elsewhere.
 - **A poorer guide is the reader's choice.** The small model writes one only when told to
   (`guideModels.ts`), and the guide says so. The guide there was stays until a new one is made.
+- **A wait shows what it is for.** While a guide is made the screen names the model at work, says
+  when it is slow and another was asked as well, and lists the ideas as they are written. "Busy" is
+  never said in the same breath as "used up": only one of them means waiting until tomorrow.
 - **A failure names each model and its reason**, and says when it is not the daily limit.
 - **Nothing the case depends on is missing.** When no idea says what the guide calls the book's
   weakest link, the check writes that idea from its pages. The question is one the pages answer.

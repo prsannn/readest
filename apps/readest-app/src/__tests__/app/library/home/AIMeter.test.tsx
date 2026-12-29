@@ -34,7 +34,7 @@ const save = vi.fn(async () => {});
 
 beforeEach(() => {
   save.mockClear();
-  useAIUsageStore.setState({ usage: { day: '', used: {}, limits: {} } });
+  useAIUsageStore.setState({ usage: { day: '', used: {}, limits: {}, trouble: {} } });
   useCustomTranslatorStore.setState({
     loaded: true,
     translators: [translator],
@@ -62,6 +62,16 @@ describe('AIMeter', () => {
     expect(useCustomTranslatorStore.getState().translators[0]!.model).toBe('gemini-3.5-flash-lite');
     expect(save).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('radio', { checked: true }).textContent).toContain('3.5 Flash-Lite');
+  });
+
+  it('says when a model was busy, as it has requests left all the same', async () => {
+    await noteResponse(translator, new Response('', { status: 503 }));
+    render(<AIMeter />);
+    fireEvent.click(meter());
+    const [first, second] = screen.getAllByRole('radio');
+    expect(first!.textContent).toContain('20 of 20 left');
+    expect(first!.textContent).toMatch(/Busy when last asked, at \d/);
+    expect(second!.textContent).not.toContain('Busy');
   });
 
   it('keeps a chosen model that is not among the known ones', () => {

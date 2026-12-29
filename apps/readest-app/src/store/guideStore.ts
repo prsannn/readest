@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { GuideProgress } from '@/services/analysis/analysis';
 import type { GuideFailure } from '@/services/analysis/guideModels';
 
 export type GuideStep = 'checking' | 'making';
@@ -6,6 +7,7 @@ export type GuideStep = 'checking' | 'making';
 /** Work on a book's guide; an error stays until it is tried again. */
 export interface GuideJob extends GuideFailure {
   step: GuideStep;
+  progress?: GuideProgress;
   error?: string;
 }
 

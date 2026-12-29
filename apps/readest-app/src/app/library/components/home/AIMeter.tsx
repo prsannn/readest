@@ -13,7 +13,7 @@ import {
   nextGeminiReset,
   SMALL_GEMINI_MODEL,
 } from '@/services/translators/custom/gemini';
-import { usageOf, useAIUsageStore } from '@/store/aiUsageStore';
+import { troubleOf, usageOf, useAIUsageStore } from '@/store/aiUsageStore';
 import {
   ensureCustomTranslatorsLoaded,
   useCustomTranslatorStore,
@@ -43,6 +43,9 @@ const Ticks: React.FC<{ left: number; limit: number }> = ({ left, limit }) => {
   );
 };
 
+const timeOf = (at: Date | number) =>
+  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
 const ModelSheet: React.FC<{ translator: CustomTranslator; onClose: () => void }> = ({
   translator,
   onClose,
@@ -69,6 +72,7 @@ const ModelSheet: React.FC<{ translator: CustomTranslator; onClose: () => void }
       <div role='radiogroup' aria-label={_('Model')}>
         {models.map((model) => {
           const { left, limit } = usageOf(usage, { ...translator, model });
+          const trouble = troubleOf(usage, { ...translator, model });
           const isChosen = model === chosen;
           return (
             <button
@@ -89,6 +93,13 @@ const ModelSheet: React.FC<{ translator: CustomTranslator; onClose: () => void }
                     {_('{{left}} of {{limit}} left', { left: left!, limit })}
                   </span>
                 )}
+                {trouble && (
+                  <span className='text-base-content/75 mt-2 block text-sm'>
+                    {trouble.kind === 'busy'
+                      ? _('Busy when last asked, at {{time}}', { time: timeOf(trouble.at) })
+                      : _('Slow when last asked, at {{time}}', { time: timeOf(trouble.at) })}
+                  </span>
+                )}
                 {model === SMALL_GEMINI_MODEL && (
                   <span className='text-base-content/75 mt-2 block text-sm'>
                     {_('Smaller: quick answers, but rougher guides.')}
@@ -106,9 +117,7 @@ const ModelSheet: React.FC<{ translator: CustomTranslator; onClose: () => void }
       <p className='text-base-content/75 mt-5 text-sm leading-normal'>
         {_(
           'Requests left today, as counted on this device. All come back at {{time}}. A guide usually takes 2, and a question 1.',
-          {
-            time: nextGeminiReset().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-          },
+          { time: timeOf(nextGeminiReset()) },
         )}
       </p>
     </Dialog>

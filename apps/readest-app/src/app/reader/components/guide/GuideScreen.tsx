@@ -6,6 +6,7 @@ import QuestionCard from '@/components/guide/QuestionCard';
 import { useEnv } from '@/context/EnvContext';
 import { saveSysSettings } from '@/helpers/settings';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
+import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   isGuide,
@@ -72,6 +73,8 @@ const GuideScreen: React.FC = () => {
 
   // A guide that was being made is there once its job is gone.
   const isMaking = job?.step === 'making' && !job.error;
+  // Android freezes the app, and the making with it, once the screen goes dark.
+  useScreenWakeLock(isMaking, appService?.hasWindow, appService?.isIOSApp);
   useEffect(() => {
     if (!appService || !book || isMaking) return;
     let isGone = false;
