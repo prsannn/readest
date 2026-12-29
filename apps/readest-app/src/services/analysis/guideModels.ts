@@ -56,6 +56,9 @@ export class GuideWriter {
     this.canBeLight = !isLight && this.writers.length > 1;
   }
 
+  /** The ones that were asked before one that answered, and why they did not. */
+  readonly passedOver: GuideTry[] = [];
+
   /** The one that answered last. */
   get model() {
     return this.writers[0]!.model;
@@ -75,6 +78,7 @@ export class GuideWriter {
         try {
           const answer = await request(writer);
           this.writers = [writer, ...this.writers.filter((other) => other !== writer)];
+          this.passedOver.push(...tries.values());
           return answer;
         } catch (err) {
           const isGone =

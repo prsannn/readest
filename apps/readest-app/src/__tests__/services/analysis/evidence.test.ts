@@ -42,6 +42,13 @@ describe('Evidence', () => {
     expect(evidence.of('Die Bevölkerung wuchs', []).share(best!.start, best!.end)).toBe(0);
   });
 
+  it('tells whether a claim is made in another text, by its rarer words', () => {
+    const claim = 'Germany could feed its population only with imported grain.';
+    expect(evidence.covers(claim, idea)).toBeGreaterThan(0.5);
+    expect(evidence.covers(claim, 'The word was there, and plain.')).toBeLessThan(0.2);
+    expect(evidence.covers('So.', 'Nothing to go by.')).toBe(1);
+  });
+
   it('copes with a text shorter than what is looked for', () => {
     expect(new Evidence('Coal fed them.').of('coal', []).best(3000, 2)).toEqual([
       { start: 0, end: 14 },

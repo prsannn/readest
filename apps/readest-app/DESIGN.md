@@ -1234,6 +1234,8 @@ over the reader; one that is worth its whole length opens at its page. The state
 - **A poorer guide is the reader's choice.** The small model writes one only when told to
   (`guideModels.ts`), and the guide says so. The guide there was stays until a new one is made.
 - **A failure names each model and its reason**, and says when it is not the daily limit.
+- **Nothing the case depends on is missing.** When no idea says what the guide calls the book's
+  weakest link, the check writes that idea from its pages. The question is one the pages answer.
 - **What was left out is said**, on the guide and at its end.
 - **The colours are the cover's** (`coverTint.ts`): a dark panel for the big idea and for
   questions, one muted accent for figures and grades. Grades and progress also differ in

@@ -365,9 +365,10 @@ describe('a guide', () => {
       ),
     );
     expect(result.asks).toBe('What feeds us?');
+    // From the start of its sentence, which is near.
     expect(result.map[0]!.quote).toMatchObject({
-      text: words(210, 8),
-      cfi: `cfi-0+${at('w210')}-${at('w210') + words(210, 8).length}`,
+      text: `${words(200, 18)}…`,
+      cfi: `cfi-0+${at('w200')}-${at('w200') + words(200, 18).length}`,
     });
     expect(result.map[1]!.quote).toBeUndefined();
   });
@@ -432,6 +433,99 @@ describe('a guide', () => {
     expect(prompt).toContain(words(210, 8));
   });
 
+  it('puts an idea right that the pages say otherwise, rather than lose it', async () => {
+    const result = await make(
+      reply(idea(), idea({ title: 'B' }), idea({ title: 'C' })),
+      JSON.stringify({
+        ideas: [{ idea: 2, holds: 'no', title: 'The opposite of B', explain: 'As it says.' }],
+      }),
+    );
+    expect(result.map[1]).toMatchObject({ title: 'The opposite of B', detail: 'As it says.' });
+  });
+
+  describe('that left out what the book’s case depends on', () => {
+    const claim = 'Germany could never repay forty billion dollars of reparations by exporting.';
+    const written = {
+      idea: 3,
+      holds: 'yes',
+      title: 'Germany could not pay',
+      explain: 'It sold too little.',
+      question: 'How would it pay?',
+      answer: 'With goods.',
+      against: 'It might.',
+      support: 'mixed',
+      quote: words(1210, 8),
+      read: { first: words(1205, 6), last: words(1290, 6) },
+    };
+    const forgot = (item?: number) =>
+      JSON.stringify({
+        ...JSON.parse(reply(idea(), idea({ title: 'B', from: 4, to: 4, first: words(1800, 6) }))),
+        weakest: { text: claim, item, at: 4 },
+        links: [{ from: 1, to: 2, label: 'leads to' }],
+      });
+
+    it('has it written by the check, from its pages, and put in its place', async () => {
+      const result = await make(forgot(1), JSON.stringify({ ideas: [written] }));
+      const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+      expect(prompt).toContain(`IDEA 3, TO WRITE: ${claim}`);
+      expect(prompt).toContain(words(1210, 8));
+      expect(result.map.map(({ title }) => title)).toEqual([
+        'Trade feeds people',
+        'Germany could not pay',
+        'B',
+      ]);
+      expect(result.map[1]).toMatchObject({
+        detail: 'It sold too little.',
+        against: 'It might.',
+        support: 'mixed',
+        quote: { text: `${words(1200, 18)}…` },
+      });
+      expect(result.map[1]!.read!.start).toBe(at('w1205'));
+      expect(result.weakest).toEqual({ text: claim, item: 1, at: 4 });
+      expect(result.links).toEqual([{ from: 0, to: 2, label: 'leads to' }]);
+    });
+
+    it('goes without when the pages do not bear it out', async () => {
+      for (const extra of [
+        { holds: 'no', title: '' },
+        { read: null, quote: 'Not in the book at all' },
+      ]) {
+        const result = await make(forgot(), JSON.stringify({ ideas: [{ ...written, ...extra }] }));
+        expect(result.map).toHaveLength(2);
+      }
+    });
+
+    it('goes without when it is proved by the pages of another idea', async () => {
+      const { read } = written;
+      const result = await make(
+        forgot(),
+        JSON.stringify({ ideas: [{ idea: 1, holds: 'yes', read }, written] }),
+      );
+      expect(result.map).toHaveLength(2);
+    });
+
+    it('asks for nothing when an idea makes the claim', async () => {
+      await make(
+        JSON.stringify({
+          ...JSON.parse(reply(idea({ explain: claim }))),
+          weakest: { text: claim },
+        }),
+      );
+      const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+      expect(prompt).not.toContain('TO WRITE');
+    });
+  });
+
+  it('shows a quotation from the start of its sentence, and says when it stops short', async () => {
+    pages[4] = `${words(400, 60)}. But as it was, ${words(470, 20)}, ${words(490, 10)}. `;
+    const result = await make(
+      reply(idea({ quote: words(470, 20) }), idea({ quote: words(430, 8) })),
+    );
+    expect(result.map[0]!.quote!.text).toBe(`But as it was, ${words(470, 20)}…`);
+    // Too far from its start to take all of it in.
+    expect(result.map[1]!.quote!.text).toBe(`…${words(430, 8)}…`);
+  });
+
   it('is copied whole, with what was not found in the book', async () => {
     const result = await make(
       reply(
@@ -446,7 +540,7 @@ describe('a guide', () => {
     const text = analysisToText({ result, marks, chars: 10_400, createdAt: 0 });
     for (const part of [
       'What feeds us?',
-      `Quote: “${words(210, 8)}”`,
+      `Quote: “${words(200, 18)}…”`,
       'Quote: none found',
       'Figure: a > b',
       'Proof: Tables.',
@@ -512,11 +606,35 @@ describe('a guide', () => {
       );
       expect(map[0]!.read).toMatchObject({
         start: place(),
-        end: at('w1855') + 'w1855'.length,
+        // With the sentence those words are from.
+        end: at('w1899.') + 'w1899.'.length,
       });
       const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
       expect(prompt).toContain(proof.trim());
       expect(prompt).toContain('QUESTION: Why did bread get cheaper?');
+    });
+
+    it('go on to where the question is answered, when they stop just short of it', async () => {
+      const answer = 'Shipowners in Rotterdam undercut each neighbouring harbour that spring. ';
+      pages[22] = `${words(2200, 20)}. ${answer}${words(2230, 40)}. `;
+      const read = { first: 'Wages rose because foreign grain arrived', last: words(2190, 6) };
+      const { map } = await make(
+        reply(
+          idea({ ...cheap, question: 'Who undercut the neighbouring harbour?', answer }),
+          idea({ title: 'Ganz anders', explain: 'Nichts davon.', first: words(5000, 6) }),
+        ),
+        JSON.stringify({ ideas: [{ idea: 1, holds: 'yes', read }] }),
+      );
+      const { start, end } = map[0]!.read!;
+      expect(start).toBe(place());
+      expect(end).toBeGreaterThan(pages.join('').indexOf(answer) + answer.length - 2);
+    });
+
+    it('end with a sentence when the words they should end with are not there', async () => {
+      const { map } = await make(
+        reply(idea({ first: words(500, 6), last: 'nowhere to be found' })),
+      );
+      expect(map[0]!.read!.closes).toMatch(/\.$/);
     });
 
     it('are not too short to follow', async () => {
@@ -578,7 +696,11 @@ describe('a guide', () => {
       ]);
       expect(saved).toMatchObject({ model: 'gemini-3-flash-preview' });
       expect(saved.isLight).toBeUndefined();
-      expect(analysisToText(saved)).toContain('gemini-3-flash-preview');
+      const copy = analysisToText(saved);
+      expect(copy).toContain('Made by gemini-3-flash-preview');
+      expect(copy).toContain(
+        'Asked before: gemini-3.8-flash (Its requests for today are used up.)',
+      );
       const [config, options] = chatMock.mock.calls[0]!;
       // It is not to fall back on the small one by itself, and may think.
       expect(options.backup).toBe(false);
@@ -654,6 +776,29 @@ describe('a guide', () => {
 
   it('stands without the check when that fails', async () => {
     chatMock.mockResolvedValueOnce(reply(idea())).mockRejectedValueOnce(new Error('busy'));
-    expect((await make()).map).toHaveLength(1);
+    const saved = await analyseBook({
+      appService,
+      translator,
+      book: { hash: 'g' } as Book,
+      bookDoc,
+      targetLang: 'en',
+    });
+    expect(saved.result.map).toHaveLength(1);
+    expect(analysisToText(saved)).toContain('Not checked: busy');
+  });
+
+  it('says in the copy which ideas the check dropped', async () => {
+    chatMock
+      .mockResolvedValueOnce(reply(idea(), idea({ title: 'B' }), idea(), idea()))
+      .mockResolvedValueOnce(JSON.stringify({ ideas: [{ idea: 2, holds: 'no' }] }));
+    const saved = await analyseBook({
+      appService,
+      translator,
+      book: { hash: 'g' } as Book,
+      bookDoc,
+      targetLang: 'en',
+    });
+    expect(saved.result.map).toHaveLength(3);
+    expect(analysisToText(saved)).toContain('Dropped by the check: B');
   });
 });

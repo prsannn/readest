@@ -52,16 +52,32 @@ export class Evidence {
     }
   }
 
+  /** What a word is worth: little when it is common, nothing when it is everywhere. */
+  private weightOf(stem: string) {
+    const count = this.chunks.get(stem) ?? 0;
+    if (this.chunkCount >= MIN_CHUNKS && count / this.chunkCount > COMMON) return 0;
+    return Math.log(1 + this.chunkCount / Math.max(1, count));
+  }
+
+  /** How much of what a claim says another text says too, from 0 to 1; 1 when it says nothing. */
+  covers(claim: string, text: string): number {
+    const said = stemsOf(text);
+    let total = 0;
+    let shared = 0;
+    for (const stem of stemsOf(claim)) {
+      const weight = this.weightOf(stem);
+      total += weight;
+      if (said.has(stem)) shared += weight;
+    }
+    return total ? shared / total : 1;
+  }
+
   of(words: string, numbers: number[]) {
     /** What each word is worth, and the blocks it is in. */
     const signs: { weight: number; at: number[] }[] = [];
     for (const stem of stemsOf(words)) {
-      const count = this.chunks.get(stem) ?? 0;
-      if (this.chunkCount >= MIN_CHUNKS && count / this.chunkCount > COMMON) continue;
-      signs.push({
-        weight: Math.log(1 + this.chunkCount / Math.max(1, count)),
-        at: this.blocks.get(stem) ?? [],
-      });
+      const weight = this.weightOf(stem);
+      if (weight) signs.push({ weight, at: this.blocks.get(stem) ?? [] });
     }
     for (const number of numbers) {
       const at = [1, 1e3, 1e6, 1e9].flatMap(
