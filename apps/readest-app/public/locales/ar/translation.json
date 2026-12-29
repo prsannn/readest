@@ -3822,5 +3822,21 @@
   "A smaller AI can make a guide now, but it will be rougher. If you wait, open the book again later and the better one is made.": "__STRING_NOT_TRANSLATED__",
   "Keep the one I have": "__STRING_NOT_TRANSLATED__",
   "Wait for the better one": "__STRING_NOT_TRANSLATED__",
-  "Make a rougher one now": "__STRING_NOT_TRANSLATED__"
+  "Make a rougher one now": "__STRING_NOT_TRANSLATED__",
+  "Each model was asked, and none could write the guide.": "__STRING_NOT_TRANSLATED__",
+  "This is not your daily limit.": "__STRING_NOT_TRANSLATED__",
+  "The answer could not be read.": "__STRING_NOT_TRANSLATED__",
+  "Your key can’t use it.": "__STRING_NOT_TRANSLATED__",
+  "Its requests for today are used up.": "__STRING_NOT_TRANSLATED__",
+  "It is busy.": "__STRING_NOT_TRANSLATED__",
+  "The answer was cut off: it ran out of room.": "__STRING_NOT_TRANSLATED__",
+  "The AI service’s own filter stopped the answer.": "__STRING_NOT_TRANSLATED__",
+  "The answer came back empty.": "__STRING_NOT_TRANSLATED__",
+  "Your AI": "__STRING_NOT_TRANSLATED__",
+  "{{left}} of {{limit}} left": "__STRING_NOT_TRANSLATED__",
+  "Smaller: quick answers, but rougher guides.": "__STRING_NOT_TRANSLATED__",
+  "Requests left today, as counted on this device. All come back at {{time}}. A guide usually takes 2, and a question 1.": "__STRING_NOT_TRANSLATED__",
+  "AI: {{name}}. Change the model": "__STRING_NOT_TRANSLATED__",
+  "AI: {{name}}, {{left}} of {{limit}} requests left today. Change the model": "__STRING_NOT_TRANSLATED__",
+  "{{left}} left": "__STRING_NOT_TRANSLATED__"
 }

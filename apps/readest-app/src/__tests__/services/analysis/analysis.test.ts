@@ -14,6 +14,7 @@ vi.mock('@/services/xray/bookText', () => ({
   }),
 }));
 
+import { AnswerError } from '@/services/translators/custom/aiErrors';
 import {
   analyseBook,
   analysisToText,
@@ -219,7 +220,7 @@ describe('analyseBook', () => {
 
   it('says when the reply makes no sense', async () => {
     chatMock.mockResolvedValue('sorry');
-    await expect(run()).rejects.toThrow('The AI provider returned an incomplete entry.');
+    await expect(run()).rejects.toThrow('The answer could not be read.');
   });
 
   it('takes notes on each part of a very long book, a minute apart, then analyses them', async () => {
@@ -598,6 +599,35 @@ describe('a guide', () => {
         expect(error.message).toBe('refused');
         expect(error.limit).toBeUndefined();
       }
+    });
+
+    it('gives way to the next one when its answer is no use, and says why when all fail', async () => {
+      chatMock
+        .mockRejectedValueOnce(refusal(429, 'PerDay'))
+        .mockResolvedValueOnce('Sorry, I cannot.')
+        .mockResolvedValue(reply(idea()));
+      expect(await start()).toMatchObject({ model: 'gemini-3-flash-preview' });
+
+      chatMock
+        .mockReset()
+        .mockRejectedValueOnce(refusal(429, 'PerDay'))
+        .mockRejectedValueOnce(new AnswerError('The answer was cut off: it ran out of room.'))
+        .mockResolvedValue('Sorry, I cannot.');
+      const error = await start().catch((err) => err);
+      expect(chatMock).toHaveBeenCalledTimes(3);
+      expect(error.limit).toBeUndefined();
+      expect(error.canBeLight).toBe(true);
+      expect(error.tries).toEqual([
+        { model: 'gemini-3.8-flash', limit: 'day', reason: 'Its requests for today are used up.' },
+        { model: 'gemini-3.6-flash', reason: 'The answer was cut off: it ran out of room.' },
+        { model: 'gemini-3-flash-preview', reason: 'The answer could not be read.' },
+      ]);
+    });
+
+    it('may leave out what kind of book it is', async () => {
+      const { type: _type, ...rest } = JSON.parse(reply(idea()));
+      chatMock.mockResolvedValue(JSON.stringify(rest));
+      expect((await start()).result.map).toHaveLength(1);
     });
 
     it('is asked again after a minute when all are busy', async () => {

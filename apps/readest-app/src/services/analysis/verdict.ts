@@ -109,7 +109,7 @@ export const judgeBook = async (
   const judge = async (model: CustomTranslator) => {
     const reply = await askForJson(model, system, sample, signal, TIMEOUT_MS);
     const verdict = parseVerdict(reply, chars);
-    if (!verdict) throw new Error(_('The AI provider returned an incomplete entry.'));
+    if (!verdict) throw new Error(_('The answer could not be read.'));
     return verdict;
   };
   // A free plan allows few requests a day to the larger models: those are for the guides.

@@ -151,6 +151,31 @@ describe('GuideScreen', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Trade feeds us.');
   });
 
+  it('says what went wrong with each model, and that it is not the limit', async () => {
+    await show({ way: 'skim', minutes: [12, 12] });
+    const tries = [
+      { model: 'gemini-3.8-flash', reason: 'It is busy.' },
+      { model: 'gemini-3.6-flash', reason: 'The answer could not be read.' },
+    ];
+    const fail = (first: object = {}) =>
+      act(() =>
+        useGuideStore.getState().setJob('h', {
+          step: 'making',
+          error: 'unread',
+          canBeLight: true,
+          tries: [{ ...tries[0]!, ...first }, tries[1]!],
+        }),
+      );
+    fail();
+    expect(screen.getByText('3.6 Flash')).toBeTruthy();
+    expect(screen.getByText('The answer could not be read.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('This is not your daily limit.');
+    click('Make a rougher one now');
+    expect(mocks.make.mock.calls[0]![0]).toMatchObject({ isLight: true });
+    fail({ limit: 'day' });
+    expect(screen.getByRole('status').textContent).not.toContain('not your daily limit');
+  });
+
   it('tries again when it is opened after a limit, and can be left for later', async () => {
     mocks.load.mockResolvedValue(null);
     useSettingsStore.setState({

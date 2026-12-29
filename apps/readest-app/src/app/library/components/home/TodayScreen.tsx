@@ -13,6 +13,7 @@ import {
   type OffToday,
   type Pocket,
 } from '../../utils/shelves';
+import AIMeter from './AIMeter';
 import BookCarousel from './BookCarousel';
 import ReaderCard from './ReaderCard';
 import ShelfPockets from './ShelfPockets';
@@ -80,6 +81,7 @@ const TodayScreen: React.FC<TodayScreenProps> = ({
         <h1 className='text-display relative z-1 px-5 pe-12 pt-2 text-[2.5rem]'>
           {headlineFor({ secondsToday, goal, streak: streaks.current }, _)}
         </h1>
+        <AIMeter />
         {review && (
           <button
             type='button'

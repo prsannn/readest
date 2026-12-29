@@ -6,7 +6,9 @@ import type { CustomTranslator } from '@/types/translation';
 import type { OnDeviceLLMFormat } from '@/utils/bridge';
 import { eventDispatcher } from '@/utils/event';
 import { stubTranslation as _ } from '@/utils/misc';
-import { isDailyLimit, isTurnedAway, toPlainError } from './aiErrors';
+import { noteResponse } from '@/store/aiUsageStore';
+import { AnswerError, isDailyLimit, isTurnedAway, toPlainError } from './aiErrors';
+import { isGemini, SMALL_GEMINI_MODEL } from './gemini';
 import { ErrorCodes, TranslationContext, TranslationProvider } from '../types';
 import { renderPrompt } from './prompts';
 import { CUSTOM_TRANSLATOR_PREFIX } from './constants';
@@ -76,6 +78,18 @@ const thinkingOffParams = (baseUrl: string): Record<string, unknown> => {
   return { reasoning_effort: 'none' };
 };
 
+/** Counts the requests that have a limit per day. */
+const fetchFor = (config: CustomTranslator): typeof fetch => {
+  const send = getAIFetch();
+  if (!isGemini(config)) return send;
+  return async (input, init) => {
+    const response = await send(input, init);
+    // Counting must not cost the answer.
+    await noteResponse(config, response).catch(() => {});
+    return response;
+  };
+};
+
 const createChatModel = async (
   config: CustomTranslator,
   fields: Record<string, unknown>,
@@ -85,7 +99,7 @@ const createChatModel = async (
     name: 'custom',
     baseURL: (config.baseUrl ?? '').replace(/\/+$/, ''),
     apiKey: config.apiKey || undefined,
-    fetch: getAIFetch(),
+    fetch: fetchFor(config),
     transformRequestBody: (body: Record<string, unknown>) => ({ ...body, ...fields }),
   }).chatModel(config.model ?? '');
 };
@@ -116,6 +130,8 @@ interface ChatOptions {
   abortSignal: AbortSignal;
   /** Asks for a JSON object (`response_format`) where the server allows it. */
   json?: boolean;
+  /** Refuses an answer that was cut off, stopped or empty. */
+  isWhole?: boolean;
   /** False when another model's answer is no help, and the refusal should be thrown. */
   backup?: boolean;
   /** The shape Apple Intelligence generates its reply in (guided generation). */
@@ -129,7 +145,15 @@ interface ChatOptions {
 const requestChatText = async (config: CustomTranslator, options: ChatOptions): Promise<string> => {
   if (config.type === 'apple-intelligence') return generateOnDeviceText(config, options);
   const [{ generateText, streamText }] = await loadSDK();
-  const { json, backup: _backup, format: _format, onText, onProgress, ...settings } = options;
+  const {
+    json,
+    isWhole,
+    backup: _backup,
+    format: _format,
+    onText,
+    onProgress,
+    ...settings
+  } = options;
   const run = async (thinkingOff: boolean, jsonMode: boolean) => {
     const model = await createChatModel(config, {
       ...(thinkingOff && thinkingOffParams(config.baseUrl ?? '')),
@@ -137,7 +161,14 @@ const requestChatText = async (config: CustomTranslator, options: ChatOptions): 
     });
     const args = { ...settings, model, temperature: config.temperature };
     if (!onText) {
-      const { text } = await generateText(args);
+      const { text, finishReason } = await generateText(args);
+      if (isWhole && finishReason === 'length') {
+        throw new AnswerError(_('The answer was cut off: it ran out of room.'));
+      }
+      if (isWhole && finishReason === 'content-filter') {
+        throw new AnswerError(_('The AI service’s own filter stopped the answer.'));
+      }
+      if (isWhole && !text.trim()) throw new AnswerError(_('The answer came back empty.'));
       return text;
     }
     let text = '';
@@ -175,8 +206,6 @@ const requestChatText = async (config: CustomTranslator, options: ChatOptions): 
   return json ? withFallback(`json\n${key}`, ask) : ask(false);
 };
 
-// Gemini counts its limits per model, and Flash-Lite has the largest free one.
-const GEMINI_BACKUP_MODEL = 'gemini-3.5-flash-lite';
 const LIMIT_PAUSE_MS = 60_000;
 const DAILY_LIMIT_PAUSE_MS = 60 * 60_000;
 
@@ -186,9 +215,9 @@ const pausedUntil = new Map<string, number>();
 export const __resetBackupModelForTests = () => pausedUntil.clear();
 
 const backupOf = (config: CustomTranslator): CustomTranslator | null =>
-  config.baseUrl?.includes('generativelanguage.googleapis.com') &&
-  config.model !== GEMINI_BACKUP_MODEL
-    ? { ...config, model: GEMINI_BACKUP_MODEL }
+  // Gemini counts its limits per model, and this one has the largest free one.
+  isGemini(config) && config.model !== SMALL_GEMINI_MODEL
+    ? { ...config, model: SMALL_GEMINI_MODEL }
     : null;
 
 /** The model with the largest free limit, for small questions that would eat into the chosen one's. */

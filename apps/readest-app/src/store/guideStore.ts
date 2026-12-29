@@ -1,14 +1,12 @@
 import { create } from 'zustand';
-import type { GuideLimit } from '@/services/analysis/guideModels';
+import type { GuideFailure } from '@/services/analysis/guideModels';
 
 export type GuideStep = 'checking' | 'making';
 
 /** Work on a book's guide; an error stays until it is tried again. */
-export interface GuideJob {
+export interface GuideJob extends GuideFailure {
   step: GuideStep;
   error?: string;
-  /** When the error is that no good model has room for it now. */
-  limit?: GuideLimit;
 }
 
 /** Its list of ideas, an idea or the question about it, or the end. */

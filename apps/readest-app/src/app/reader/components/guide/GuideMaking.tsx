@@ -3,7 +3,7 @@ import React from 'react';
 import BoundBook from '@/app/library/components/home/BoundBook';
 import { useTranslation } from '@/hooks/useTranslation';
 import { NO_AI } from '@/services/analysis/guideJobs';
-import { nextGeminiReset } from '@/services/analysis/guideModels';
+import { modelName, nextGeminiReset } from '@/services/translators/custom/gemini';
 import type { GuideJob } from '@/store/guideStore';
 import type { Book } from '@/types/book';
 
@@ -38,6 +38,8 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
 }) => {
   const _ = useTranslation();
   const isMaking = !!job && !job.error;
+  /** The models that failed, when it was not only for want of room. */
+  const tries = job?.limit ? undefined : job?.tries;
   const texts = (): [string, string] => {
     if (isMaking) {
       return [
@@ -67,6 +69,14 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
           );
       return [title, `${why} ${choice}`];
     }
+    if (tries) {
+      const why = _('Each model was asked, and none could write the guide.');
+      const isLimit = tries.some(({ limit }) => limit === 'day');
+      return [
+        _('That didn’t work'),
+        isLimit ? why : `${why} ${_('This is not your daily limit.')}`,
+      ];
+    }
     if (job?.error) return [_('That didn’t work'), _(job.error)];
     if (refusal) return [_('Just read this one'), refusal];
     return [
@@ -90,20 +100,40 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
       ];
     }
     if (refusal) return [[_('Read the book'), onRead]];
+    const rougher: [string, () => void][] = job?.canBeLight
+      ? [[_('Make a rougher one now'), onMakeLight]]
+      : [];
     return [
       [job?.error ? _('Try again') : _('Make the guide'), onMake],
+      ...rougher,
       hasGuide ? [_('Keep the one I have'), onWait] : [_('Read the whole book instead'), onRead],
     ];
   };
   return (
     <div className='mx-auto flex min-h-0 w-full max-w-xl grow flex-col overflow-y-auto px-6 pb-6 pt-7'>
-      <div className='flex justify-center pb-9 pt-10'>
-        <BoundBook book={book} className={isMaking ? 'guide-breath w-39' : 'w-39'} />
+      <div className={clsx('flex justify-center', tries ? 'pb-6' : 'pb-9 pt-10')}>
+        <BoundBook
+          book={book}
+          className={clsx(tries ? 'w-22' : 'w-39', isMaking && 'guide-breath')}
+        />
       </div>
       <h1 className='text-display text-[2.625rem]'>{title}</h1>
       <p className='text-base-content/85 mt-3.5 leading-normal' role='status'>
         {text}
       </p>
+      {tries && (
+        <ul className='border-base-content/15 eink:border-base-content mt-6 border-t text-sm'>
+          {tries.map(({ model, reason }) => (
+            <li
+              key={model}
+              className='border-base-content/15 eink:border-base-content flex gap-4 border-b py-3'
+            >
+              <span className='text-label w-24 shrink-0 leading-5'>{modelName(model)}</span>
+              <span>{_(reason)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className='mt-auto flex flex-col gap-1.5 pt-8'>
         {buttons().map(([label, onClick], i) => (
           <button

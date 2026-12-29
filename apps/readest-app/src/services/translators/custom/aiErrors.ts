@@ -26,6 +26,9 @@ export const isTurnedAway = (err: unknown) => {
   return statusCode === 429 || (statusCode !== undefined && statusCode >= 500);
 };
 
+/** An answer that came but is no use; its message says why. */
+export class AnswerError extends Error {}
+
 const plainMessage = (err: unknown): string | null => {
   if (isDailyLimit(err)) {
     return _("Your AI's daily limit is used up. Try again tomorrow or change the model.");

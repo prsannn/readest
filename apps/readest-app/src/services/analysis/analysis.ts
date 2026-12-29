@@ -21,6 +21,7 @@ import {
 import { loadSection, readPassages } from '@/services/xray/bookText';
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
+import { AnswerError } from '@/services/translators/custom/aiErrors';
 import type { CustomTranslator } from '@/types/translation';
 import { getDir } from '@/utils/book';
 import { stubTranslation as _ } from '@/utils/misc';
@@ -400,11 +401,10 @@ export const parseAnalysis = async (
 ): Promise<DraftAnalysis | null> => {
   const raw = await readJson(reply);
   if (!raw) return null;
-  const type = oneOf(BOOK_TYPES, raw['type']);
-  if (!type) return null;
-
   // Items are pointed to by the number the AI gave them, before any is dropped.
   const items = list(raw['ideas'] ?? raw['map']);
+  const type = oneOf(BOOK_TYPES, raw['type']) ?? (items.length ? 'argument' : undefined);
+  if (!type) return null;
   const kept = items.filter((item) => text(item['title']));
   const itemAt = (value: unknown) => {
     const number = place(value, items.length);
@@ -658,6 +658,7 @@ const ask = async (
       abortSignal: controller.signal,
       json,
       backup,
+      isWhole: backup === false,
     });
     return stripReasoning(reply);
   } catch (err) {
@@ -946,9 +947,20 @@ interface AnalyseInput {
 const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedAnalysis> => {
   const { appService, translator, book, bookDoc, targetLang, isLight } = input;
   const writer = new GuideWriter(translator, isLight);
-  const write = (system: string, prompt: string, json: boolean) =>
+  /** With `read`, an answer it makes nothing of is passed over for the next model's. */
+  const write = <T = string>(
+    system: string,
+    prompt: string,
+    json: boolean,
+    read = async (reply: string) => reply as T | null,
+  ) =>
     writer.write(
-      (model) => ask(model, system, prompt, signal, json, REQUEST_TIMEOUT_MS, false),
+      async (model) => {
+        const reply = await ask(model, system, prompt, signal, json, REQUEST_TIMEOUT_MS, false);
+        const answer = await read(reply);
+        if (!answer) throw new AnswerError(_('The answer could not be read.'));
+        return answer;
+      },
       (ms) => pause(ms, signal),
     );
   const collected = await collectBook(bookDoc, signal);
@@ -964,8 +976,7 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
     prompt = notes.join('\n\n');
   }
   const system = buildAnalysisPrompt(targetLang, { marks: marks.length, chars });
-  const draft = await parseAnalysis(await write(system, prompt, true), marks.length);
-  if (!draft) throw new Error(_('The AI provider returned an incomplete entry.'));
+  const draft = await write(system, prompt, true, (reply) => parseAnalysis(reply, marks.length));
   const index = new BookIndex(whole);
   const evidence = new Evidence(whole);
   let checked = draft;

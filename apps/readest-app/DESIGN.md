@@ -1208,6 +1208,13 @@ The library's four screens (Today, Library, Notes, Card) live in
     (`CoverGlow`, `pocket-behind`).
   - Reduced motion and e-ink stop all of it.
 
+### What is left of the AI's day
+
+Today has one line for it under the headline (`AIMeter.tsx`): the model, a ruler of 20 ticks,
+the number left. A spent tick is a stub, so it reads without colour. It opens the choice of
+models. Google has no way to ask, so requests are counted on the device (`aiUsageStore.ts`) and
+put right by its refusals; the sheet says so. No line without a known limit.
+
 ### The guide to a book
 
 A book that argues or teaches opens at a guide (`src/app/reader/components/guide/`), a layer
@@ -1226,6 +1233,7 @@ over the reader; one that is worth its whole length opens at its page. The state
   when the idea's own words and numbers stand elsewhere.
 - **A poorer guide is the reader's choice.** The small model writes one only when told to
   (`guideModels.ts`), and the guide says so. The guide there was stays until a new one is made.
+- **A failure names each model and its reason**, and says when it is not the daily limit.
 - **What was left out is said**, on the guide and at its end.
 - **The colours are the cover's** (`coverTint.ts`): a dark panel for the big idea and for
   questions, one muted accent for figures and grades. Grades and progress also differ in

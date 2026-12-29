@@ -14,14 +14,14 @@ import type { CustomTranslator } from '@/types/translation';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai/';
 const LITE = 'gemini-3.5-flash-lite';
 
-const reply = (content: string) =>
+const reply = (content: string, finish_reason = 'stop') =>
   new Response(
     JSON.stringify({
       id: 'x',
       object: 'chat.completion',
       created: 0,
       model: 'm',
-      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason }],
     }),
     { status: 200, headers: { 'content-type': 'application/json' } },
   );
@@ -106,6 +106,19 @@ describe('backup model', () => {
     await expect(ask(config({ model: LITE }))).rejects.toThrow(/too many requests/i);
     await expect(ask(config({ baseUrl: 'https://llm.example.com/v1' }))).rejects.toThrow();
     expect(models()).toEqual([LITE, 'gemini-3.8-flash']);
+  });
+
+  it('says why an answer that has to be whole is not', async () => {
+    const abortSignal = new AbortController().signal;
+    const whole = (isWhole = true) =>
+      generateChatText(config(), { system: 's', prompt: 'p', maxRetries: 0, isWhole, abortSignal });
+    fetchMock.mockImplementation(async () => reply('Half an ans', 'length'));
+    await expect(whole()).rejects.toThrow('ran out of room');
+    expect(await whole(false)).toBe('Half an ans');
+    fetchMock.mockImplementation(async () => reply('Half', 'content_filter'));
+    await expect(whole()).rejects.toThrow('filter');
+    fetchMock.mockImplementation(async () => reply(''));
+    await expect(whole()).rejects.toThrow('empty');
   });
 
   it('leaves the backup out when told to', async () => {

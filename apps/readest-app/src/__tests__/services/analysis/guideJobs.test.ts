@@ -125,6 +125,15 @@ describe('makeGuide', () => {
     expect(job('a')).toBeUndefined();
   });
 
+  it('says which models were asked, and why none would do', async () => {
+    const tries = [{ model: 'm', reason: 'busy' }];
+    mocks.analyse.mockRejectedValueOnce(
+      Object.assign(new Error('unread'), { tries, canBeLight: true }),
+    );
+    await makeGuide(input('a'));
+    expect(job('a')).toEqual({ step: 'making', error: 'unread', tries, canBeLight: true });
+  });
+
   it('says why it failed, and forgets the answers to an older guide', async () => {
     mocks.analyse.mockRejectedValueOnce(new Error('too slow'));
     await makeGuide(input('a'));

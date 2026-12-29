@@ -15,7 +15,7 @@ import { isAudiobook } from '@/utils/audiobook';
 import { eventDispatcher } from '@/utils/event';
 import { getTargetLang } from '@/utils/misc';
 import { analyseBook, ideaMinutes, isGuide, runningAnalysis, type SavedAnalysis } from './analysis';
-import type { GuideLimit } from './guideModels';
+import type { GuideFailure } from './guideModels';
 import type { BookGuide } from './guides';
 import { judgeBook, type Verdict } from './verdict';
 
@@ -150,8 +150,19 @@ export const makeGuide = async (
     } catch (err) {
       const isCancelled = (err as Error | undefined)?.name === 'AbortError';
       const error = err instanceof Error ? err.message : String(err);
-      const { limit } = err as { limit?: GuideLimit };
-      setJob(hash, isCancelled ? null : { step: 'making', error, ...(limit && { limit }) });
+      const { limit, tries, canBeLight } = err as GuideFailure;
+      setJob(
+        hash,
+        isCancelled
+          ? null
+          : {
+              step: 'making',
+              error,
+              ...(limit && { limit }),
+              ...(tries && { tries }),
+              ...(canBeLight && { canBeLight }),
+            },
+      );
       return null;
     }
   };
