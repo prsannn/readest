@@ -1249,6 +1249,8 @@ over the reader; one that is worth its whole length opens at its page. The state
   reader to, and those pages answer the question. Both can be told by looking (`mendIdeas`), so an
   idea that fails is sent back with what is wrong, and what returns is held to the same. How good
   a proof is goes by what it consists of: asked outright, an AI calls everything strong.
+- **The author's view is the author's.** What many would now reject is told by name, never as a
+  plain fact, and the first line of a guide is held to the same plain words as its ideas.
 - **The reader's choice of model stands.** A model that was slow is passed over only among those
   the reader did not choose.
 - **The check's remarks are not the reader's.** What it finds wrong goes in a field of its own,

@@ -406,7 +406,7 @@ describe('a guide', () => {
         kind: 'bars',
         bars: [
           { label: 'a', value: 12_345, shown: '12' },
-          { label: 'b', value, shown: 'b' },
+          { label: 'b', value, shown: String(value) },
         ],
       },
     });
@@ -598,6 +598,40 @@ describe('a guide', () => {
     expect(result.map.map(({ figure }) => figure?.kind)).toEqual(['chain', undefined, 'chain']);
   });
 
+  it('has its question and the big idea said in plain words as well', async () => {
+    pages[3] =
+      'The men had to buy their bread from the ships that come with it when they came late to the town. ';
+    const heavy = {
+      ...JSON.parse(reply(idea())),
+      asks: 'How did the men buy their bread in the institutionalized town?',
+      core: 'The ships had to come to the town with bread, notwithstanding institutionalization.',
+    };
+    const said = async (told: object) => {
+      chatMock.mockReset();
+      chatMock.mockResolvedValue('{}');
+      const { asks, core } = await make(
+        JSON.stringify(heavy),
+        JSON.stringify({ ideas: [], ...told }),
+      );
+      return [asks, core];
+    };
+    const plain = { asks: 'How did the men buy bread?', core: 'The ships had to come.' };
+    expect(await said(plain)).toEqual([plain.asks, plain.core]);
+    const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+    expect(prompt).toMatch(/THE BOOK ASKS: How did.*\nIT ANSWERS: The ships.*\nTOO HEAVY: insti/);
+    // Not when it says more, or in heavier words.
+    expect(await said({ core: 'The ships had to come to Rome.' })).toEqual([
+      heavy.asks,
+      heavy.core,
+    ]);
+    expect(
+      await said({
+        core: 'Institutionalization notwithstanding, the ships had to come to it.',
+        asks: '',
+      }),
+    ).toEqual([heavy.asks, heavy.core]);
+  });
+
   it('is written from the pages, also where the draft was right', async () => {
     const { map } = await make(
       reply(
@@ -754,9 +788,17 @@ describe('a guide', () => {
         idea(bars('3 days', '1 day')),
         idea(bars('$40bn', '$800 million')),
         idea(bars('40', '12 ships')),
+        // An amount that is none.
+        idea(bars('One path', 'Many paths')),
       ),
     );
-    expect(map.map(({ figure }) => figure?.kind)).toEqual([undefined, 'bars', 'bars', 'bars']);
+    expect(map.map(({ figure }) => figure?.kind)).toEqual([
+      undefined,
+      'bars',
+      'bars',
+      'bars',
+      undefined,
+    ]);
   });
 
   it('says in the copy how long each model took', async () => {
@@ -1178,6 +1220,26 @@ describe('a guide', () => {
         expect(asked()).toEqual(['gemini-3.8-flash', 'gemini-3.8-flash']);
         expect(titles).toContainEqual(['Trade feeds people']);
         expect(titles.at(-1)).toEqual(['Trade feeds people', 'A "second" one']);
+      });
+
+      it('is the only one named once it begins to write', async () => {
+        chatMock
+          .mockImplementationOnce(async (_config, { onText }) => {
+            await new Promise((resolve) => setTimeout(resolve, 90_000));
+            onText(reply(idea()).slice(0, 40));
+            await new Promise((resolve) => setTimeout(resolve, 10_000));
+            return reply(idea());
+          })
+          .mockImplementationOnce(hang)
+          .mockResolvedValue('{}');
+        const models: string[][] = [];
+        const made = start({ onProgress: (at: GuideProgress) => models.push(at.models) });
+        await wait(85);
+        expect(models.at(-1)).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash']);
+        await wait(10);
+        expect(models.at(-1)).toEqual(['gemini-3.8-flash']);
+        await wait(20);
+        await made;
       });
 
       it('gives way when it stops halfway, and is named as slow when none answers', async () => {

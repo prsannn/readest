@@ -265,6 +265,9 @@ const maxPassageMarks = (chars: number) =>
     ),
   );
 
+const ON_VIEWS =
+  'Where the author says what many would now reject, as of a people, a race, a class or women, make plain whose view it is, by name: "Smith thought", never as a plain fact.';
+
 /** A draft and what it should become, as an AI follows an example better than a rule. */
 const EXAMPLE = `DRAFT: Spatial mortality analysis undermined prevailing miasmatic theory and established waterborne transmission.
 Epidemiological investigation of the 1854 Soho outbreak demonstrated the correlation between water consumption and mortality, transforming the scientific understanding of disease causation and establishing the foundations of modern public health.
@@ -275,6 +278,7 @@ FINISHED:
 "against": "The deaths were already falling when the pump was shut, as most people had fled, so shutting it proves little."
 "question": "Why did the brewers who lived matter as much to Snow as the neighbours who died?"
 "answer": "They breathed the same air but did not drink the water. If the air carried cholera, they should have died as well."
+"core": "What keeps cholera away is clean water, not clean air."
 "weakest": {"text": "The water itself made people ill. Snow saw who drank it and who died, but never found what was in it."}`;
 
 const buildWritingPrompt = (
@@ -285,7 +289,7 @@ Your reader is clever, knows nothing of the subject, and stops at the first dull
 Write about the subject, never about the draft, the guide or "these pages": there is one field, "wrong", for that, which the reader never sees.
 This is how a draft should change:
 ${EXAMPLE}
-Reply with one JSON object {"ideas": [...], "weakest": {...}}. "ideas" has one entry for each idea, each with these fields, in this order:
+Reply with one JSON object {"ideas": [...], "weakest": {...}, "asks": "...", "core": "..."}. "ideas" has one entry for each idea, each with these fields, in this order:
 - "idea": its number.
 - "wrong": what is wrong with the draft, in at most 25 words; null when nothing is but its style.
 - "holds": "yes" when the pages bear the draft out; "partly" when they say something narrower, weaker or different in a way that matters, or when the draft uses a name or number listed as NOT IN THE BOOK; "no" when they say something else.
@@ -295,13 +299,15 @@ Reply with one JSON object {"ideas": [...], "weakest": {...}}. "ideas" has one e
 - "explain": 50 to 85 words, told from "read". Start with the case itself: who did what, where and when. End with what it shows. One case, not a tour of several. Explain any term. Leave out what is listed as NOT IN THE BOOK.
 - "basis": what the proof in "read" consists of: "counted" (figures, measurements or research), "document" (records, letters or laws of the time that show this very thing), "story" (one case or a few, or a tale handed down, as in scripture) or "word" (the author's own reasoning or say-so).
 - "support": how well the book proves the title as it is worded: "strong" only when sourced data, research or documents show that very thing; "mixed"; or "weak" for anecdote or assertion. A forecast, a person's motives, or the word of one side in a quarrel is "mixed" at most. ${ON_BELIEFS}
-- "proof": what proof these pages give for the title, and what is missing, in at most 22 words, with nothing in it that you only know from elsewhere. Say the proof itself, not "The author describes".
+- "proof": what proof these pages give for the title, and what is missing, in at most 22 words, with nothing in it that you only know from elsewhere. Start with the thing that proves it, not with a verb: "Two trials, of a thinker and a priest, show…", and never "Mentions two trials" or "The author describes".
 - "against": ${AGAINST}
 - "figure": ${FIGURE}
-- "question" and "answer": a question that "read" answers. It goes to the heart of the idea, asks why, how, or what would happen if, in at most 20 words, and cannot be answered from the title, or by a name, a date or a list. The answer in at most 45 words a person would say aloud.
+- "question" and "answer": a question that "read" answers. It goes to the heart of the idea, not to an exception or a detail, asks why, how, or what would happen if, in at most 20 words, and cannot be answered from the title, or by a name, a date or a list. The answer in at most 45 words a person would say aloud.
 When the pages are merely about something else, and the idea may stand elsewhere in the book, "holds" is "yes" and every other field but "idea" is null.
 "weakest" is about the claim under WEAKEST LINK, which the draft calls the one the book most depends on and proves least. Its fields: "wrong", what is wrong with it, as a note to the editor, or null; "holds", "yes" when the book itself makes that claim and rests on it, or "no", as when the author sets out several views and leaves the choice to the reader; and "text", the claim itself as a full sentence, and then what proof it lacks, together at most 35 words, as in the example. When it does not hold, take the claim that the book does rest on and proves least, going by all the pages here; null when there is none.
 An entry marked TO WRITE is not an idea yet, but a claim the book's case depends on and the draft forgot. Write the idea from its pages, with all the fields above. When its pages do not argue it, or another idea already says it, "holds" is "no" and "title" is null.
+"asks" and "core" stand at the top of the guide, and are the first thing its reader sees: the question under THE BOOK ASKS and the answer under IT ANSWERS, said again in everyday words, in at most 15 and 25 words.
+${ON_VIEWS}
 Write in ${targetLang}, except each "quote", "first" and "last", which stay in the book's language, the field names and the fixed values. Plain text in every field: no markdown, no em dashes.`;
 
 const buildMendingPrompt = (
@@ -318,6 +324,7 @@ Reply with one JSON object {"ideas": [...]}, one entry for each, with these fiel
 - "title": the same claim, as far as these pages bear it out, as a full sentence of at most 14 words that says who does what.
 - "explain": 50 to 85 words, with nothing in them that is neither in the idea nor on these pages. Start with the case itself: who did what, where and when. End with what it shows.
 - "question" and "answer": a question that someone who has read these pages can answer, and that goes to the heart of the idea: why, how, or what would happen if, in at most 20 words, not answered by the title. The answer in at most 45 words a person would say aloud.
+${ON_VIEWS}
 Never speak of the guide, the draft or "these pages". Write in ${targetLang}. No markdown, no em dashes.`;
 
 const buildNotesPrompt =
@@ -445,7 +452,11 @@ const toFigure = (value: unknown): Figure | undefined => {
         shown: text(bar['shown']) || String(bar['value']),
         isMain: bar['main'] === true || undefined,
       }))
-      .filter(({ label, value }) => label && value > 0 && Number.isFinite(value));
+      // "Many paths" is no amount, whatever number it is given.
+      .filter(
+        ({ label, value, shown }) =>
+          label && value > 0 && Number.isFinite(value) && /\d/.test(shown),
+      );
     return bars.length > 1 && isOneKind(bars)
       ? { kind: 'bars', bars: bars.slice(0, 4) }
       : undefined;
@@ -1015,6 +1026,12 @@ const check = async (
   });
   const pagesOf = (stretches: Stretch[]) =>
     `PAGES:\n${stretches.map((stretch) => withLines(book, stretch)).join('\n[…]\n')}`;
+  const { asks = '', core } = draft;
+  const heavyTop = plainness.heavyWords(`${asks}\n${core}`);
+  const top = [
+    `THE BOOK ASKS: ${asks}\nIT ANSWERS: ${core}`,
+    ...(heavyTop.length ? [`TOO HEAVY: ${heavyTop.join(', ')}`] : []),
+  ].join('\n');
   const entries = map.map((idea, i) => {
     const strangers = strangersOf(idea, index);
     const heavy = plainness.heavyWords(`${idea.title}\n${idea.detail}`);
@@ -1049,7 +1066,7 @@ const check = async (
         .join('\n'),
     );
   }
-  const raw = await readJson(await request(entries.join('\n\n=====\n\n')));
+  const raw = await readJson(await request([top, ...entries].join('\n\n=====\n\n')));
   const verdicts = new Map(list(raw?.['ideas']).map((v) => [Number(v['idea']), v]));
   /** The pages it chose, when they are among the ones it was shown. */
   const seenIn = (stretches: Stretch[], read: Record<string, unknown>): Stretch | undefined => {
@@ -1137,6 +1154,12 @@ const check = async (
   };
   const added = placeNow(map.length);
   const item = added ?? (weakest?.item === undefined ? undefined : placeNow(weakest.item));
+  /** The top of the guide in plainer words, when they say no more than it did. */
+  const plainer = (was: string, said: unknown) => {
+    const now = toReader(said);
+    const isPlainer = (plainness.weigh(now) ?? 0) <= (plainness.weigh(was) ?? 0);
+    return now && isPlainer && !index.strangersIn(now).length ? now : was;
+  };
   const link = objectOf(raw?.['weakest']);
   const isFalse = link['holds'] === 'no' && added === undefined;
   /** What it says instead is of the whole book, so of no one idea or place. */
@@ -1144,6 +1167,8 @@ const check = async (
   return {
     draft: {
       ...draft,
+      asks: plainer(asks, raw?.['asks']) || undefined,
+      core: plainer(core, raw?.['core']),
       map: kept.map(({ idea }) => idea),
       weakest: isFalse
         ? instead
@@ -1383,6 +1408,8 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
             onText();
             first ||= ` (first words after ${since(askedAt)})`;
             const { titles: shown } = progress;
+            // The one that has begun is the one that will be done.
+            if (progress.models.length > 1) show({ models: [model.model ?? ''] });
             const titles = progress.step === 'reading' ? titlesIn(text) : retitled(shown, text);
             // Never fewer than were shown, when another model begins anew.
             if (titles.length < shown.length || titles.join('\n') === shown.join('\n')) return;

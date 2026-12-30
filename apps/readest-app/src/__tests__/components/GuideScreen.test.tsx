@@ -184,6 +184,7 @@ describe('GuideScreen', () => {
       '1Trade feeds us.',
       '2War does not.',
     ]);
+    expect(says()).toContain('3.8 Flash is writing it.');
     // The screen going dark would stop it.
     expect(mocks.keepAwake.mock.lastCall![0]).toBe(true);
     at({ step: 'checking', titles: ['Trade feeds us.'] });

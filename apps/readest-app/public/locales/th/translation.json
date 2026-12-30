@@ -3455,5 +3455,6 @@
   "Your model’s requests for today are used up, so Gemini Flash-Lite answered.": "__STRING_NOT_TRANSLATED__",
   "Your model is busy, so Gemini Flash-Lite answered. It is not your daily limit.": "__STRING_NOT_TRANSLATED__",
   "Keep the app open until it is done.": "__STRING_NOT_TRANSLATED__",
-  "Each idea is written again from the pages it comes from.": "__STRING_NOT_TRANSLATED__"
+  "Each idea is written again from the pages it comes from.": "__STRING_NOT_TRANSLATED__",
+  "{{name}} is writing it.": "__STRING_NOT_TRANSLATED__"
 }

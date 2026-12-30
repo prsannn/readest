@@ -52,6 +52,7 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
     if (progress.step === 'checking') {
       return _('Each idea is written again from the pages it comes from.');
     }
+    if (titles.length && !slow) return _('{{name}} is writing it.', { name });
     return slow
       ? _('{{slow}} is slow, so {{name}} is reading it too.', { slow, name })
       : _('{{name}} is reading it.', { name });
