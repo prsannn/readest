@@ -25,8 +25,8 @@ export interface AITrouble {
 }
 
 /** For this long it is asked after the others, and for this long worth telling. */
-const UNREADY_MS = 15 * 60_000;
-const TROUBLE_MS = 60 * 60_000;
+const UNREADY_MS = { busy: 15 * 60_000, slow: 3 * 60 * 60_000 };
+const TROUBLE_MS = { busy: 60 * 60_000, slow: 3 * 60 * 60_000 };
 
 const STORAGE_KEY = 'aiUsage';
 const EMPTY: AIUsage = { day: '', used: {}, limits: {}, trouble: {} };
@@ -69,7 +69,7 @@ const keep = (change: Partial<AIUsage>) => {
 
 export const troubleOf = ({ trouble }: AIUsage, config: Asked, now = new Date()) => {
   const last = trouble[keyOf(config)];
-  return last && now.getTime() - last.at < TROUBLE_MS ? last : undefined;
+  return last && now.getTime() - last.at < TROUBLE_MS[last.kind] ? last : undefined;
 };
 
 export const noteTrouble = (config: Asked, kind: AITrouble['kind'], now = new Date()) => {
@@ -82,7 +82,10 @@ export const noteTrouble = (config: Asked, kind: AITrouble['kind'], now = new Da
 export const isUnready = (config: Asked, now = new Date()): boolean => {
   const { usage } = useAIUsageStore.getState();
   const last = troubleOf(usage, config, now);
-  return usageOf(usage, config, now).left === 0 || (!!last && now.getTime() - last.at < UNREADY_MS);
+  return (
+    usageOf(usage, config, now).left === 0 ||
+    (!!last && now.getTime() - last.at < UNREADY_MS[last.kind])
+  );
 };
 
 /** Sets how many of the day's requests are gone. */

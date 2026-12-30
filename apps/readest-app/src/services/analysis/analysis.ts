@@ -28,6 +28,7 @@ import { stubTranslation as _ } from '@/utils/misc';
 import { BookIndex } from './bookIndex';
 import { Evidence, type Stretch } from './evidence';
 import { type GuideTry, GuideWriter } from './guideModels';
+import { Plainness, TOO_HEAVY } from './plain';
 
 // How late a timer fires after Android froze the app (see xray/extract.ts).
 const FROZEN_MS = 10_000;
@@ -174,6 +175,8 @@ export interface AnalysisResult {
 
 /** An analysis as the AI gave it: its quotations and passages are not looked up yet. */
 export interface DraftAnalysis extends Omit<AnalysisResult, 'map' | 'skipped'> {
+  /** What runs through the book, from which the ideas were chosen. */
+  threads?: string[];
   map: (Omit<MapItem, 'quote' | 'read'> & {
     said?: string;
     span?: Span;
@@ -198,8 +201,9 @@ export interface SavedAnalysis {
   /** What the check put right, with its note on what was wrong. */
   fixed?: string[];
   unchecked?: string;
-  /** How long each request took. */
+  /** How long each request took, and what else there is to say of it. */
   times?: string[];
+  notes?: string[];
 }
 
 /** Whether a book is one this kind of map would spoil. */
@@ -219,18 +223,15 @@ Otherwise read all of it and reply with one JSON object with these fields:
 - "type" and "typeReason": the reason in one sentence.
 - "asks": the one question the book sets out to answer, in at most 14 words, as a curious person would ask it aloud, in everyday words.
 - "core": its answer, in one sentence of at most 25 everyday words that the author would sign.
-- "ideas": 4 to 8 ideas that together make up the book's case, in the order that makes each easier to follow after the one before. Take what the case would fall without, wherever in the book it is, and never two ideas that say the same. A book that goes from one case to the next, such as a history of many countries, faiths or companies, has its ideas in what runs through the cases and in what the author comes back to, not in one case each. Give the longest and most closely argued chapters the most ideas: what the book works out step by step, such as its central number or finding, is an idea of its own, and so is the claim you name in "weakest". Look at the last third of the book as hard as at the first. Each idea has:
-  - "title": the idea itself as a full sentence of at most 14 words, which could be true or false. Not a topic: "Trade" and "The role of trade" are wrong, "Rich countries cannot profit from conquering their customers" is right. Say who does what: "Institutional incentives shape scientific practice" is wrong, "Scientists publish what gets them hired, not what is true" is right. One claim, not two joined by "while" or "and".
-  - "explain": 50 to 85 words in plain words, as to a clever friend who knows nothing of the subject. Say what it means, why it is so, and the most concrete example the book gives, with its names and numbers. Tell it through one case, the one in the pages to read in full, so that one can see it happen; name other cases at most in passing. Short sentences, about things one can picture: "Bread doubled in price, so the dockers walked out", not "Inflationary pressure resulted in labour unrest". Explain any term. Never write "the author argues" or "this chapter": say the thing itself.
+- "threads": before you choose the ideas, 6 to 12 claims that run through the book: what the author builds on, comes back to in several chapters, or takes sides on. One string each: the claim in at most 10 words, and the marks of its places, such as "Owners paid less than they had promised [12, 40, 77]".
+- "ideas": 4 to 8 ideas, chosen from the threads, that together make up the book's case, in the order that makes each easier to follow after the one before. Take what the case would fall without, wherever in the book it is, and never two ideas that say the same. A book that goes from one case to the next, such as a history of many countries, faiths or companies, has its ideas in what runs through the cases and in what the author comes back to, not in one case each. Give the longest and most closely argued chapters the most ideas: what the book works out step by step, such as its central number or finding, is an idea of its own, and so is the claim you name in "weakest". Look at the last third of the book as hard as at the first. Each idea has:
+  - "title": the idea itself as ${TITLE}.
+  - "explain": 40 to 60 words: what the idea means, why it is so, and the best case the book gives for it, with its names and numbers. Someone else writes it up from the pages of the book, so get it right rather than fine.
   - "label": a name of at most 5 words. "note": at most 14 words: for argument, the main evidence given; for explanation, the idea in short; for practical, the situation in which the rule applies, written to follow the word "if"; for narrative, what it led to.
-  - "figure": a picture that shows the idea faster than words, or null. One of:
-    {"kind": "bars", "bars": [{"label", "value", "shown", "main"}]}: 2 to 4 amounts of the same thing that differ tellingly; ships beside treaties are no picture. Their difference must be the idea itself: for "The bill is far too high", the bill beside what could be paid, not the size of the population. "main" is true for the one bar the idea is about. Use only numbers the book prints, "value" as a plain number, all in the same unit, and "shown" the way it should be read, such as "$40bn".
-    {"kind": "chain", "steps": [...]}: 3 or 4 steps, each at most 7 words, in which each brings about the next.
-    {"kind": "versus", "sides": [{"title", "points"}, {"title", "points"}]}: two things the idea sets against each other, each with 2 or 3 points of at most 6 words. One thing a side, never two joined by a slash.
-    Vary them. null is better than a picture that adds nothing.
+  - "figure": ${FIGURE}
   - "support": how well the book itself proves the title as it is worded: "strong" only when sourced data, research or documents it prints show that very thing, "mixed", or "weak" for anecdote or assertion. A forecast, a person's motives, or the word of one side in a quarrel is "mixed" at most. ${ON_BELIEFS} "proof": what proof the book gives, and what is missing, in at most 22 words, with nothing in it that you only know from elsewhere.
   - "quote": the sentence of the book that says it best, 8 to 30 words, copied exactly, letter by letter. It is looked up in the book, and dropped if a word differs.
-  - "against": the strongest thing an informed critic would say, in at most 28 words: what exactly may be false, and the fact, other cause or opposite case that speaks for that. Say it outright. It speaks against what the book says, not against the beliefs of people it describes, and is nothing the book says itself. Never begin with "Critics" or "Some argue", and never only say that things might turn out otherwise. Use general knowledge, but give no figures, never invent a source, study or critic, and name none you are not certain of.
+  - "against": ${AGAINST}
   - "from" and "to": the first and last mark of the passage to read in full, at most ${MAX_MARKS_AN_IDEA} marks: the pages your "explain" and "proof" are drawn from, with the numbers, documents or examples themselves, from which a reader can answer "question". The opening of a chapter is seldom that: it announces what is to come. An idea may be proved far from where it is first stated. All passages together take ${Math.round(maxPassageMarks(chars) / 2)} to ${maxPassageMarks(chars)} marks. null for both when the idea needs none.
   - "first" and "last": the first and the last 6 to 10 words of that passage, copied exactly, where reading should start and may stop: at the start of the paragraph that opens this case, not in the middle of the one before.
   - "question": one that can only be answered by someone who understood the idea, in at most 20 words. It asks why, how, or what would happen if, and it goes to the heart of the idea, not to a detail. It is never answered by the title, a name, a date or a list ("What three factors ..."). "answer": a good one in at most 45 words, in words a person would say aloud.
@@ -242,7 +243,17 @@ Otherwise read all of it and reply with one JSON object with these fields:
 Be blunt about weak evidence and padding. Never invent a claim, a chapter or a place, and never add to the book's case what you only know from elsewhere.
 Write the text in ${targetLang}, except each "quote", which stays in the book's language, the field names and the fixed values. Plain text in every field: no markdown, no em dashes.`;
 
-/** For a book about what others believe, in both the writing and the check. */
+// Said to the one who plans the guide and to the one who writes it.
+const TITLE =
+  'a full sentence of at most 14 words, which could be true or false. Not a topic: "Trade" and "The role of trade" are wrong, "Rich countries cannot profit from conquering their customers" is right. Say who does what: "Institutional incentives shape scientific practice" is wrong, "Scientists publish what gets them hired, not what is true" is right. One claim, not two joined by "while" or "and"';
+const FIGURE = `a picture that shows the idea faster than words, or null. One of:
+{"kind": "bars", "bars": [{"label", "value", "shown", "main"}]}: 2 to 4 amounts of the same thing that differ tellingly; ships beside treaties are no picture. Their difference must be the idea itself: for "The bill is far too high", the bill beside what could be paid, not the size of the population. "main" is true for the one bar the idea is about. Use only numbers the book prints, "value" as a plain number, all in the same unit, and "shown" the way it should be read, such as "$40bn".
+{"kind": "chain", "steps": [...]}: 3 or 4 steps, each at most 7 words, in which each brings about the next.
+{"kind": "versus", "sides": [{"title", "points"}, {"title", "points"}]}: two things the idea sets against each other, each with 2 or 3 points of at most 6 words. One thing a side, never two joined by a slash.
+Vary them. null is better than a picture that adds nothing.`;
+const AGAINST =
+  'the strongest thing an informed critic would say, in at most 28 words: what exactly may be false, and the fact, other cause or opposite case that speaks for that. Say it outright. It speaks against what the book says, not against the beliefs of people it describes, and is nothing the book says itself. Never begin with "Critics" or "Some argue", and never only say that things might turn out otherwise. Use general knowledge, but give no figures, never invent a source, study or critic, and name none you are not certain of.';
+/** For a book about what others believe. */
 const ON_BELIEFS =
   'When the book tells what people believe, grade whether they do believe it, as the book says, and not whether the belief is true. A story it only retells as it was handed down does not show that it happened, and is "mixed" at most.';
 
@@ -254,26 +265,50 @@ const maxPassageMarks = (chars: number) =>
     ),
   );
 
-const buildCheckPrompt = (
+/** A draft and what it should become, as an AI follows an example better than a rule. */
+const EXAMPLE = `DRAFT: Spatial mortality analysis undermined prevailing miasmatic theory and established waterborne transmission.
+Epidemiological investigation of the 1854 Soho outbreak demonstrated the correlation between water consumption and mortality, transforming the scientific understanding of disease causation and establishing the foundations of modern public health.
+FINISHED:
+"title": "Cholera came out of a pump, not out of the air"
+"explain": "In 1854 some 500 people around Broad Street in London died of cholera within ten days. Doctors blamed bad air. John Snow knocked on doors and asked where the dead had fetched their water. Nearly all had used the same pump. The men in the brewery next to it breathed the same air, but they drank beer, and they lived. Bad air would have killed them too."
+"proof": "Snow counted the dead house by house and asked about their water. What in it killed them he could not show."
+"against": "The deaths were already falling when the pump was shut, as most people had fled, so shutting it proves little."
+"question": "Why did the brewers who lived matter as much to Snow as the neighbours who died?"
+"answer": "They breathed the same air but did not drink the water. If the air carried cholera, they should have died as well."`;
+
+const buildWritingPrompt = (
   targetLang: string,
   passageChars: number,
-) => `You check a guide to a book against the book. You are given the guide's ideas one by one, each with stretches of the book that may prove it, parted by […]. Judge only by those pages, as a careful editor who has been wrong before: look at every number, name and "because".
-What you write goes straight to a reader who sees only the finished guide. Say things about the subject, never about the guide, its mistakes, or "these pages": there is one field, "wrong", for that, which the reader never sees.
-Reply with one JSON object {"ideas": [...], "weakest": {...}}. "ideas" has one entry for each idea, each with:
+) => `You write the finished guide to a book, idea by idea, from the book's own pages. Someone has read the whole book and left a draft of each idea. The draft knows what matters in the book, but it is stiff, and wrong here and there. What counts is the pages: stretches of the book that may prove the idea, parted by […]. Look at every number, name, date and "because" of the draft, as a careful editor who has been wrong before.
+Your reader is clever, knows nothing of the subject, and stops at the first dull sentence. Afterwards they should be able to tell each idea to a friend at dinner, with the case that proves it. So write as a good talker talks: short, common words, short sentences, and people who do things. Your words are no longer and no rarer than the author's own. The words listed as TOO HEAVY are the draft's and not the author's: say what they mean instead.
+Write about the subject, never about the draft, the guide or "these pages": there is one field, "wrong", for that, which the reader never sees.
+This is how a draft should change:
+${EXAMPLE}
+Reply with one JSON object {"ideas": [...], "weakest": {...}}. "ideas" has one entry for each idea, each with these fields, in this order:
 - "idea": its number.
-- "wrong": what is wrong with the idea, in at most 25 words, as a note to the editor; null when nothing is.
-- "holds": "yes" when the pages say this; "partly" when they say something narrower, weaker or different in a way that matters, or when the idea's text uses a name or number listed as NOT IN THE BOOK; "no" when they say something else.
-- "title" and "explain": only for "partly" and "no", the idea written anew by what the pages do say on it, as if there had never been another version: one claim as a full sentence of at most 14 words that says who does what, and 50 to 85 words in short, plain sentences, as to a clever friend, told through the most concrete example on these pages, in ${targetLang}. Leave out what was wrong rather than say that it was.
+- "wrong": what is wrong with the draft, in at most 25 words; null when nothing is but its style.
+- "holds": "yes" when the pages bear the draft out; "partly" when they say something narrower, weaker or different in a way that matters, or when the draft uses a name or number listed as NOT IN THE BOOK; "no" when they say something else.
+- "read": {"first", "last"}, the part of these pages that someone should read in the author's own words: where the proof itself is laid out, with its numbers, documents or examples. About ${Math.round(passageChars / 6)} words, within one stretch. Fewer when the proof is short: stop where the book goes on to something else. "first" and "last" are its first and its last 6 to 10 words, copied exactly. Start with a paragraph, and not with one that only announces what is to come. null when these pages do not prove the idea.
+- "title": ${TITLE}. It says what the draft's title is after, as far as the pages bear it out.
+- "explain": 50 to 85 words, told from "read". Start with the case itself: who did what, where and when. End with what it shows. One case, not a tour of several. Explain any term. Leave out what is listed as NOT IN THE BOOK.
 - "support": how well the book proves the title as it is worded: "strong" only when sourced data, research or documents show that very thing; "mixed"; or "weak" for anecdote or assertion. A forecast, a person's motives, or the word of one side in a quarrel is "mixed" at most. ${ON_BELIEFS}
-- "proof": what proof these pages give for the title, and what is missing, in at most 22 words, in ${targetLang}. Leave out, here and in "explain", what is listed as NOT IN THE BOOK.
-- "against": only when the one given speaks against people's beliefs rather than against what the book says, or says what the book says itself: a better one, in at most 28 words, in ${targetLang}, without figures or invented sources. Otherwise null.
-- "picture": "no" when the picture shows something these pages do not say, sets amounts of different things beside each other, or puts two cases in one; otherwise "yes".
-- "read": {"first", "last"}, the part of these pages that someone should read in the author's own words: where the proof itself is laid out, with its numbers, documents or examples, and from which the question can be answered. About ${Math.round(passageChars / 6)} words, within one stretch. Fewer when the proof is short: stop where the book goes on to something else. "first" and "last" are its first and its last 6 to 10 words, copied exactly. Start with a paragraph, and not with one that only announces what is to come. null when these pages do not prove the idea.
-- "question" and "answer": a question that the part in "read" answers: the one given, if it is so and good, or else a better one. It goes to the heart of the idea, asks why, how, or what would happen if, in at most 20 words, and cannot be answered from the title, or by a name, a date or a list. The answer in at most 45 words a person would say aloud. In ${targetLang}.
-- "quote": the sentence of these pages that says the title itself best, not one that is merely witty or near it: whole, from its first word to its last, 8 to 30 words, copied exactly, letter by letter; the one given, if it is that; null when no sentence says it.
-Pages that are merely about something else, where the idea may stand elsewhere in the book, are "yes" with a null quote.
-"weakest" is about the claim under WEAKEST LINK, which the guide calls the one the book most depends on and proves least: {"holds": "yes" when the book itself makes that claim and leans on it, or "no"; "text": null when it holds, and otherwise the claim that the book does lean on and proves least, going by all the pages here, and why, in at most 35 words, in ${targetLang}, or null when there is none}. An author who sets out several views and leaves the choice to the reader leans on none of them.
-An entry marked TO WRITE is not an idea yet, but a claim the book's case depends on and the guide forgot. Write the idea from its pages. Besides the fields above give "title" (what the book says on this, as a full sentence of at most 14 words that could be true or false), "explain" (as above), "proof" (what proof the pages give, and what is missing, in at most 22 words), "against" (the strongest thing an informed critic would say, outright, in at most 28 words, without figures or invented sources) and "figure" ({"kind": "bars", "bars": [{"label", "value", "shown", "main"}]}, 2 to 4 amounts these pages print whose difference is the idea itself, "value" as a plain number, "shown" as it should be read, "main" true for the one it is about; or null). When its pages do not argue it, or another idea already says it, "holds" is "no" and "title" is null.`;
+- "proof": what proof these pages give for the title, and what is missing, in at most 22 words, with nothing in it that you only know from elsewhere.
+- "against": ${AGAINST}
+- "figure": ${FIGURE}
+- "question" and "answer": a question that "read" answers. It goes to the heart of the idea, asks why, how, or what would happen if, in at most 20 words, and cannot be answered from the title, or by a name, a date or a list. The answer in at most 45 words a person would say aloud.
+- "quote": the sentence of these pages that says the title itself best, not one that is merely witty or near it: whole, from its first word to its last, 8 to 30 words, copied exactly, letter by letter; null when no sentence says it.
+When the pages are merely about something else, and the idea may stand elsewhere in the book, "holds" is "yes" and every other field but "idea" is null.
+"weakest" is about the claim under WEAKEST LINK, which the draft calls the one the book most depends on and proves least: {"holds": "yes" when the book itself makes that claim and leans on it, or "no"; "text": when it holds, the same claim in plain words, and otherwise the claim that the book does lean on and proves least, going by all the pages here, and why, in at most 35 words, or null when there is none}. An author who sets out several views and leaves the choice to the reader leans on none of them.
+An entry marked TO WRITE is not an idea yet, but a claim the book's case depends on and the draft forgot. Write the idea from its pages, with all the fields above. When its pages do not argue it, or another idea already says it, "holds" is "no" and "title" is null.
+Write in ${targetLang}, except each "quote", "first" and "last", which stay in the book's language, the field names and the fixed values. Plain text in every field: no markdown, no em dashes.`;
+
+const buildPlainPrompt = (
+  targetLang: string,
+) => `You make short texts plain. Each tells one idea of a book, in words too heavy for its reader, who is clever, knows nothing of the subject, and stops at the first dull sentence. Say the same as a good talker would: short, common words, short sentences, and people who do things. Use none of the words listed as TOO HEAVY, nor others like them: say what they mean.
+Keep the claim, and every fact, name and number that matters. Add none.
+This is how a draft should change:
+${EXAMPLE}
+Reply with one JSON object {"ideas": [{"idea", "title", "explain"}]}: the number of the text; its title, a full sentence of at most 14 words that says who does what; and the rest, in 50 to 85 words. In ${targetLang}. No markdown, no em dashes.`;
 
 const buildNotesPrompt =
   () => `You take notes on one part of a long book, for someone who will study the whole book from your notes. Numbers in double brackets, such as [[12]], mark places in it.
@@ -490,6 +525,7 @@ export const parseAnalysis = async (
     type,
     typeReason: text(raw['typeReason']),
     core: text(raw['core']),
+    threads: texts(raw['threads']),
     asks: text(raw['asks']) || undefined,
     map: kept.map((item) => toIdea(item, count)),
     links: list(raw['links']).flatMap((link) => {
@@ -573,7 +609,8 @@ const pagesToText = ({ opens, closes, ...pages }: Passage, chars: number) => {
 };
 
 export const analysisToText = (saved: SavedAnalysis): string => {
-  const { result, marks, chars, model, passedOver, dropped, fixed, unchecked, times } = saved;
+  const { result, marks, chars, model, passedOver, dropped, fixed, unchecked, times, notes } =
+    saved;
   const asked = passedOver?.map((other) => `${other.model} (${other.reason})`).join(', ');
   const where = (mark?: number) => (mark ? ` (${percentAt(marks, chars, mark)}%)` : '');
   const block = (title: string, lines: string[]) =>
@@ -586,6 +623,7 @@ export const analysisToText = (saved: SavedAnalysis): string => {
       dropped?.length && `Dropped by the check: ${dropped.join('; ')}`,
       fixed?.length && `Put right by the check: ${fixed.join('; ')}`,
       times?.length && `Time: ${times.join('; ')}`,
+      ...(notes ?? []),
     ]
       .filter(Boolean)
       .join('\n'),
@@ -686,6 +724,12 @@ const amountsIn = (said: string) =>
   );
 
 /** The words of an idea by which its proof is known. */
+/** The names and numbers an idea tells of that the book has nowhere. */
+const strangersOf = (
+  { detail, proof, answer }: Pick<DraftAnalysis['map'][number], 'detail' | 'proof' | 'answer'>,
+  index: BookIndex,
+) => index.strangersIn([detail, proof, answer].join('\n'));
+
 const evidenceFor = (idea: DraftAnalysis['map'][number], evidence: Evidence) =>
   evidence.of(
     [idea.title, idea.detail, idea.proof, idea.question, idea.answer].join(' '),
@@ -897,6 +941,7 @@ const check = async (
   book: CollectedBook,
   index: BookIndex,
   evidence: Evidence,
+  plainness: Plainness,
   request: (prompt: string) => Promise<string>,
 ): Promise<{ draft: DraftAnalysis; dropped: string[]; fixed: string[] }> => {
   const { marks, chars } = book;
@@ -934,13 +979,15 @@ const check = async (
   const pagesOf = (stretches: Stretch[]) =>
     `PAGES:\n${stretches.map((stretch) => withLines(book, stretch)).join('\n[…]\n')}`;
   const entries = map.map((idea, i) => {
-    const strangers = index.strangersIn([idea.detail, idea.proof, idea.answer].join('\n'));
+    const strangers = strangersOf(idea, index);
+    const heavy = plainness.heavyWords(`${idea.title}\n${idea.detail}`);
     return [
       `IDEA ${i + 1}: ${idea.title}\n${idea.detail}`,
       `PROOF: ${idea.proof ?? ''}\nAGAINST: ${idea.against ?? ''}`,
       idea.figure && `PICTURE: ${figureToText(idea.figure)}`,
       `QUESTION: ${idea.question ?? ''}\nQUOTE: ${idea.said ?? ''}`,
       strangers.length && `NOT IN THE BOOK: ${strangers.join(', ')}`,
+      heavy.length && `TOO HEAVY: ${heavy.join(', ')}`,
       `\n${pagesOf(shown[i]!)}`,
     ]
       .filter(Boolean)
@@ -999,8 +1046,8 @@ const check = async (
       isWrong: verdict['holds'] === 'no' && !(title && detail),
       idea: {
         ...idea,
-        title: (isOff && title) || idea.title,
-        detail: (isOff && detail) || idea.detail,
+        // Written from the pages, the two of them together.
+        ...(title && detail ? { title, detail } : {}),
         // The grade that goes with the proof; else the lower of the two, as the
         // first comes from the one who made the case.
         support:
@@ -1010,7 +1057,11 @@ const check = async (
             : (idea.support ?? support),
         proof: proof || idea.proof,
         against: toReader(verdict['against']) || idea.against,
-        figure: verdict['picture'] === 'no' ? undefined : idea.figure,
+        // All null when it could make nothing of the pages.
+        figure:
+          'figure' in verdict && verdict['title'] !== null
+            ? toFigure(verdict['figure'])
+            : idea.figure,
         ...(question && answer ? { question, answer } : {}),
         seen: seenIn(shown[i]!, objectOf(verdict['read'])),
         said: quotes.find((quote) => index.find(quote)) ?? quotes[0],
@@ -1050,7 +1101,7 @@ const check = async (
   const link = objectOf(raw?.['weakest']);
   const isFalse = link['holds'] === 'no' && added === undefined;
   /** What it says instead is of the whole book, so of no one idea or place. */
-  const instead = isFalse ? toReader(link['text']) : '';
+  const instead = toReader(link['text']);
   return {
     draft: {
       ...draft,
@@ -1060,7 +1111,7 @@ const check = async (
           ? { text: instead }
           : undefined
         : weakest && (weakest.item === undefined || item !== undefined)
-          ? { ...weakest, item }
+          ? { ...weakest, item, ...(instead && { text: instead }) }
           : undefined,
       links: links?.flatMap(({ from, to, label }) => {
         const [a, b] = [placeNow(from), placeNow(to)];
@@ -1070,6 +1121,47 @@ const check = async (
     dropped: map.filter((_idea, i) => placeNow(i) === undefined).map(({ title }) => title),
     fixed,
   };
+};
+
+const NUMBERS = /\d+(?:[.,]\d+)*/g;
+
+/** Has the ideas said again that are still in heavier words than the book's. */
+const makePlain = async (
+  draft: DraftAnalysis,
+  index: BookIndex,
+  plainness: Plainness,
+  request: (prompt: string) => Promise<string>,
+): Promise<DraftAnalysis> => {
+  const told = ({ title, detail }: { title: string; detail: string }) => `${title}\n${detail}`;
+  const heavy = draft.map.flatMap((idea, i) =>
+    (plainness.weigh(told(idea)) ?? 0) > TOO_HEAVY ? [{ idea, i }] : [],
+  );
+  if (!heavy.length) return draft;
+  const raw = await readJson(
+    await request(
+      heavy
+        .map(
+          ({ idea, i }) =>
+            `IDEA ${i + 1}: ${told(idea)}\nTOO HEAVY: ${plainness.heavyWords(told(idea)).join(', ')}`,
+        )
+        .join('\n\n'),
+    ),
+  );
+  const map = [...draft.map];
+  for (const { idea, i } of heavy) {
+    const said = list(raw?.['ideas']).find((entry) => Number(entry['idea']) === i + 1) ?? {};
+    const plain = { title: toReader(said['title']), detail: toReader(said['explain']) };
+    if (!plain.title || !plain.detail) continue;
+    const isPlainer = (plainness.weigh(told(plain)) ?? 0) < plainness.weigh(told(idea))!;
+    // It had no pages before it, so it can know nothing new.
+    const had = new Set([...(told(idea).match(NUMBERS) ?? []), ...strangersOf(idea, index)]);
+    const isSame = [
+      ...(told(plain).match(NUMBERS) ?? []),
+      ...strangersOf({ detail: told(plain) }, index),
+    ].every((fact) => had.has(fact));
+    if (isPlainer && isSame) map[i] = { ...idea, ...plain };
+  }
+  return { ...draft, map };
 };
 
 /** Words by which the check speaks of its own work, however often it is told not to. */
@@ -1128,6 +1220,18 @@ export const askForJson = async (
   }
 };
 
+/** The titles so far, as a reply writes them anew, each with the number of its idea. */
+const retitled = (titles: string[], reply: string) => {
+  const now = [...titles];
+  let number = 0;
+  const parts = /"idea"\s*:\s*(\d+)|"title"\s*:\s*("(?:[^"\\]|\\.)*")\s*,\s*"explain"/g;
+  for (const [, idea, title] of reply.matchAll(parts)) {
+    if (idea) number = Number(idea);
+    else if (now[number - 1]) now[number - 1] = JSON.parse(title!) as string;
+  }
+  return now;
+};
+
 /** How the making of a guide is getting on. */
 export interface GuideProgress {
   step: 'reading' | 'checking';
@@ -1167,10 +1271,14 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   };
   /** With `read`, an answer it makes nothing of is passed over for the next model's. */
   const write = <T = string>(
+    step: string,
     system: string,
     prompt: string,
-    json: boolean,
-    read = async (reply: string) => reply as T | null,
+    {
+      json = true,
+      effort = 'medium' as 'low' | 'medium',
+      read = async (reply: string) => reply as T | null,
+    } = {},
   ) =>
     writer.write({
       request: async (model, { signal, onText }) => {
@@ -1185,21 +1293,23 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
           abortSignal: signal,
           json,
           isWhole: true,
-          effort: 'medium',
+          effort,
           onText: (text) => {
             onText();
             first ||= ` (first words after ${since(askedAt)})`;
-            const titles = titlesIn(text);
+            const { titles: shown } = progress;
+            const titles = progress.step === 'reading' ? titlesIn(text) : retitled(shown, text);
             // Never fewer than were shown, when another model begins anew.
-            if (titles.length > progress.titles.length) show({ titles });
+            if (titles.length < shown.length || titles.join('\n') === shown.join('\n')) return;
+            show({ titles });
           },
         }).catch((err) => {
           times.push(
-            `${model.model} ${signal.aborted ? 'given up' : 'failed'} after ${since(askedAt)}`,
+            `${step}: ${model.model} ${signal.aborted ? 'given up' : 'failed'} after ${since(askedAt)}`,
           );
           throw err;
         });
-        times.push(`${model.model} ${since(askedAt)}${first}`);
+        times.push(`${step}: ${model.model} ${since(askedAt)}${first}`);
         const answer = await read(stripReasoning(reply));
         if (!answer) throw new AnswerError(_('The answer could not be read.'));
         return answer;
@@ -1215,15 +1325,28 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   if (parts.length > 1) {
     const notes: string[] = [];
     for (const part of parts) {
-      notes.push(await write(buildNotesPrompt(), part, false));
+      notes.push(await write('notes', buildNotesPrompt(), part, { json: false }));
       await pause(PART_PAUSE_MS, signal);
     }
     prompt = notes.join('\n\n');
   }
   const system = buildAnalysisPrompt(targetLang, { marks: marks.length, chars });
-  const draft = await write(system, prompt, true, (reply) => parseAnalysis(reply, marks.length));
+  const draft = await write('reading', system, prompt, {
+    read: (reply) => parseAnalysis(reply, marks.length),
+  });
   const index = new BookIndex(whole);
   const evidence = new Evidence(whole);
+  const plainness = new Plainness(whole);
+  /** The one that wrote most of what is read. */
+  let { model } = writer;
+  const weights: string[] = [];
+  const weigh = ({ map }: DraftAnalysis) => {
+    const weight = plainness.weigh(
+      map.map(({ title, detail }) => `${title}\n${detail}`).join('\n'),
+    );
+    if (weight !== undefined) weights.push(`${weight > 0 ? '+' : ''}${weight.toFixed(1)}`);
+  };
+  weigh(draft);
   let checked = draft;
   let dropped: string[] | undefined;
   let fixed: string[] | undefined;
@@ -1231,22 +1354,39 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
   if (draft.map.length) {
     show({ step: 'checking', titles: draft.map.map(({ title }) => title) });
     try {
-      const system = buildCheckPrompt(targetLang, passageLength(chars, draft.map.length));
+      const system = buildWritingPrompt(targetLang, passageLength(chars, draft.map.length));
       ({
         draft: checked,
         dropped,
         fixed,
-      } = await check(draft, collected, index, evidence, (pages) => write(system, pages, true)));
+      } = await check(draft, collected, index, evidence, plainness, (pages) =>
+        write('writing', system, pages),
+      ));
+      model = writer.model;
+      weigh(checked);
     } catch (err) {
       signal.throwIfAborted();
       // The guide stands on its own; what can be looked up still is.
       console.warn('The analysis was not checked', err);
       unchecked = err instanceof Error ? err.message : String(err);
     }
+    if (!unchecked) {
+      try {
+        const plain = await makePlain(checked, index, plainness, (ideas) =>
+          write('plain words', buildPlainPrompt(targetLang), ideas, { effort: 'low' }),
+        );
+        if (plain !== checked) weigh(plain);
+        checked = plain;
+      } catch (err) {
+        signal.throwIfAborted();
+        console.warn('The guide was not made plainer', err);
+      }
+    }
   }
   const result = await settle(checked, collected, index, evidence);
   signal.throwIfAborted();
-  const { model, passedOver } = writer;
+  const { passedOver } = writer;
+  const strangers = [...new Set(checked.map.flatMap((idea) => strangersOf(idea, index)))];
   const saved: SavedAnalysis = {
     result,
     marks,
@@ -1259,6 +1399,11 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
     fixed,
     unchecked,
     times: [`${since(startedAt)} in all`, ...times],
+    notes: [
+      weights.length ? `Words against the book’s: ${weights.join(', then ')}` : '',
+      strangers.length ? `Not in the book: ${strangers.join(', ')}` : '',
+      draft.threads?.length ? `Runs through the book: ${draft.threads.join('; ')}` : '',
+    ].filter(Boolean),
   };
   await appService.writeFile(getAnalysisFilename(book), 'Books', JSON.stringify(saved));
   return saved;

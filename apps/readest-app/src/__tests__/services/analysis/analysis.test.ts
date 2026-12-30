@@ -343,8 +343,12 @@ describe('a guide', () => {
     for (const text of replies) chatMock.mockResolvedValueOnce(text);
     return run().then((saved) => saved.result);
   };
-  const run = (model: CustomTranslator = translator) =>
+  const run = (
+    model: CustomTranslator = translator,
+    onProgress?: (progress: GuideProgress) => void,
+  ) =>
     analyseBook({
+      onProgress,
       appService,
       translator: model,
       book: { hash: 'g' } as Book,
@@ -554,7 +558,7 @@ describe('a guide', () => {
     );
   });
 
-  it('has the proof, the objection and the picture checked as well', async () => {
+  it('has the proof, the objection and the picture written anew as well', async () => {
     const figure = { kind: 'chain', steps: ['Ships land', 'Bread is cheap'] };
     const extra = { proof: 'It rests on w5 and on Karbala in 1999.', against: 'Gods are false.' };
     const result = await make(
@@ -572,7 +576,8 @@ describe('a guide', () => {
             proof: 'It rests on w5.',
             against: 'The w5 is late.',
           },
-          { idea: 2, holds: 'yes', picture: 'no' },
+          { idea: 2, holds: 'yes', figure: null },
+          { idea: 3, holds: 'yes', figure },
         ],
       }),
     );
@@ -586,7 +591,113 @@ describe('a guide', () => {
       proof: 'It rests on w5.',
       against: 'The w5 is late.',
     });
-    expect(result.map.map(({ figure }) => figure?.kind)).toEqual(['chain', undefined, undefined]);
+    expect(result.map.map(({ figure }) => figure?.kind)).toEqual(['chain', undefined, 'chain']);
+  });
+
+  it('is written from the pages, also where the draft was right', async () => {
+    const { map } = await make(
+      reply(
+        idea(),
+        idea({ title: 'B', figure: { kind: 'chain', steps: ['Ships land', 'Bread is cheap'] } }),
+        idea({ title: 'C' }),
+      ),
+      JSON.stringify({
+        ideas: [
+          { idea: 1, holds: 'yes', title: 'Ships bring bread', explain: 'One came in at dawn.' },
+          // Of its pages it could make nothing.
+          { idea: 2, holds: 'yes', title: null, explain: null, figure: null },
+        ],
+      }),
+    );
+    expect(map.map(({ title, detail }) => [title, detail])).toEqual([
+      ['Ships bring bread', 'One came in at dawn.'],
+      ['B', 'Because it does.'],
+      ['C', 'Because it does.'],
+    ]);
+    expect(map[1]!.figure?.kind).toBe('chain');
+  });
+
+  it('shows the new titles in place of the draft’s while they are written', async () => {
+    const parts = [
+      '{"ideas": [{"idea": 1, "title": null, "explain": null}, {"idea": 2, "wrong": null, "title": "Ne',
+      'w B", "explain": "One',
+      ' came."}]}',
+    ];
+    chatMock
+      .mockResolvedValueOnce(reply(idea(), idea({ title: 'B' }), idea({ title: 'C' })))
+      .mockImplementationOnce(async (_config, { onText }) => {
+        parts.forEach((_part, i) => onText(parts.slice(0, i + 1).join('')));
+        return parts.join('');
+      });
+    const seen: string[][] = [];
+    await run(translator, ({ titles }) => seen.push(titles));
+    expect(seen.at(-1)).toEqual(['Trade feeds people', 'New B', 'C']);
+    expect(seen).toContainEqual(['Trade feeds people', 'B', 'C']);
+  });
+
+  describe('in words heavier than the book’s', () => {
+    const heavy = {
+      title: 'The people had to come from the ships',
+      explain:
+        'The institutionalization of bread had to come, and when the ships came late the people went hungry.',
+    };
+    const plain = {
+      title: 'The ships came late',
+      explain: 'So they had no bread when the men came.',
+    };
+    const rewrite = async (told: object) => {
+      pages[3] =
+        'The men had to buy their bread from the ships, and when the ships came late the people had no bread and went hungry. So it was and they had to come and go. ';
+      chatMock
+        .mockResolvedValueOnce(reply(idea(heavy), idea(plain)))
+        .mockResolvedValueOnce('{}')
+        .mockResolvedValueOnce(JSON.stringify({ ideas: [{ idea: 1, ...told }] }));
+      return await run();
+    };
+
+    it('is said again without them', async () => {
+      const saved = await rewrite(plain);
+      expect(saved.result.map[0]).toMatchObject({ title: plain.title, detail: plain.explain });
+      const [, { prompt }] = chatMock.mock.calls[2] as [unknown, { prompt: string }];
+      expect(prompt).toContain('TOO HEAVY: institutionalization');
+      expect(prompt).not.toContain('IDEA 2');
+      expect(chatMock.mock.calls[1]![1].prompt).toContain('TOO HEAVY: institutionalization');
+      expect(analysisToText(saved)).toMatch(
+        /Words against the book’s: \+\d\.\d, then \+\d\.\d, then -\d\.\d/,
+      );
+    });
+
+    it('stays when what comes back is no plainer, or says more', async () => {
+      const kept = async (told: object) => {
+        chatMock.mockReset();
+        return (await rewrite(told)).result.map[0]!.title;
+      };
+      expect(await kept({ ...plain, explain: `${plain.explain} 40 went.` })).toBe(heavy.title);
+      expect(await kept({ ...plain, explain: `The people of Rome had no bread.` })).toBe(
+        heavy.title,
+      );
+      expect(await kept({ ...heavy, title: 'The institutionalization came' })).toBe(heavy.title);
+      expect(await kept({ title: plain.title })).toBe(heavy.title);
+      chatMock.mockReset();
+      chatMock
+        .mockResolvedValueOnce(reply(idea(heavy)))
+        .mockResolvedValueOnce('{}')
+        .mockRejectedValue(new Error('No connection'));
+      expect((await run()).result.map[0]!.title).toBe(heavy.title);
+    });
+  });
+
+  it('says in the copy what the book comes back to, and what is not in it', async () => {
+    pages[3] = 'The price of bread in Rome was so high that they went to the ships for it. ';
+    chatMock.mockResolvedValueOnce(
+      JSON.stringify({
+        ...JSON.parse(reply(idea({ explain: 'The price of bread in Rome and Karbala was high.' }))),
+        threads: ['Bread runs short [3, 9]'],
+      }),
+    );
+    const copy = analysisToText(await run());
+    expect(copy).toContain('Runs through the book: Bread runs short [3, 9]');
+    expect(copy).toContain('Not in the book: Karbala');
   });
 
   it('tells the check which names and numbers are nowhere in the book', async () => {
@@ -646,7 +757,7 @@ describe('a guide', () => {
       .mockResolvedValueOnce(reply(idea()));
     const saved = await run({ ...translator, baseUrl: GEMINI, model: 'gemini-3.8-flash' });
     expect(analysisToText(saved)).toMatch(
-      /Time: 0 s in all; gemini-3\.8-flash failed after 0 s; gemini-3\.6-flash 0 s; gemini-3\.6-flash 0 s/,
+      /Time: 0 s in all; reading: gemini-3\.8-flash failed after 0 s; reading: gemini-3\.6-flash 0 s; writing: gemini-3\.6-flash 0 s/,
     );
   });
 
@@ -903,7 +1014,7 @@ describe('a guide', () => {
         chatMock.mockImplementationOnce(hang).mockResolvedValue(reply(idea()));
         const seen: GuideProgress[] = [];
         const made = start({ onProgress: (progress: GuideProgress) => seen.push(progress) });
-        await wait(35);
+        await wait(70);
         expect(asked()).toEqual(['gemini-3.8-flash']);
         await wait(10);
         const saved = await made;

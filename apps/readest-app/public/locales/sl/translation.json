@@ -3682,7 +3682,6 @@
   "Busy when last asked, at {{time}}": "__STRING_NOT_TRANSLATED__",
   "Slow when last asked, at {{time}}": "__STRING_NOT_TRANSLATED__",
   "All of them are busy. They are asked again in a minute.": "__STRING_NOT_TRANSLATED__",
-  "Each idea is held against the pages it comes from.": "__STRING_NOT_TRANSLATED__",
   "{{slow}} is slow, so {{name}} is reading it too.": "__STRING_NOT_TRANSLATED__",
   "{{name}} is reading it.": "__STRING_NOT_TRANSLATED__",
   "Checking it": "__STRING_NOT_TRANSLATED__",
@@ -3692,5 +3691,6 @@
   "It took too long to answer.": "__STRING_NOT_TRANSLATED__",
   "Your model’s requests for today are used up, so Gemini Flash-Lite answered.": "__STRING_NOT_TRANSLATED__",
   "Your model is busy, so Gemini Flash-Lite answered. It is not your daily limit.": "__STRING_NOT_TRANSLATED__",
-  "Keep the app open until it is done.": "__STRING_NOT_TRANSLATED__"
+  "Keep the app open until it is done.": "__STRING_NOT_TRANSLATED__",
+  "Each idea is written again from the pages it comes from.": "__STRING_NOT_TRANSLATED__"
 }

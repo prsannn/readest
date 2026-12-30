@@ -100,6 +100,9 @@ describe('aiUsageStore', () => {
     expect(trouble(later(90))).toBeUndefined();
     noteTrouble(gemini(), 'slow', later(6));
     expect(trouble(later(7))?.kind).toBe('slow');
+    // One that is overloaded stays so for longer than a limit per minute lasts.
+    expect(isUnready(gemini(), later(120))).toBe(true);
+    expect(isUnready(gemini(), later(200))).toBe(false);
     await noteResponse(gemini(), ok(), later(8));
     expect(trouble(later(9))).toBeUndefined();
     expect(isUnready(gemini(), later(9))).toBe(false);

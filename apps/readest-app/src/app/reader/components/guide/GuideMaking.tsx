@@ -50,7 +50,7 @@ const GuideMaking: React.FC<GuideMakingProps> = ({
     const [name, slow] = progress.models.map(modelName).reverse();
     if (!name) return _('All of them are busy. They are asked again in a minute.');
     if (progress.step === 'checking') {
-      return _('Each idea is held against the pages it comes from.');
+      return _('Each idea is written again from the pages it comes from.');
     }
     return slow
       ? _('{{slow}} is slow, so {{name}} is reading it too.', { slow, name })

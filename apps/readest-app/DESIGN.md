@@ -1240,6 +1240,11 @@ over the reader; one that is worth its whole length opens at its page. The state
 - **Nothing the case depends on is missing.** When no idea says what the guide calls the book's
   weakest link, the check writes that idea from its pages. The question is one the pages answer.
   The weakest link is held against the pages too: a view the book only reports is not its own.
+- **Read whole, write from the pages.** The first pass reads the book and only plans: which ideas,
+  proved where. The second writes each idea with its pages in front of it, so the text tells the
+  book's own case. What it writes is measured against the author's words (`plain.ts`): an idea in
+  longer words than the book's is said again. An AI told to be plain is not; one shown its long
+  words is asked for something it can do.
 - **The check's remarks are not the reader's.** What it finds wrong goes in a field of its own,
   which only the copy shows, and a sentence about "the guide" is cut from what it writes.
 - **An index proves nothing.** It names everything, so it and the notes are left out of the text

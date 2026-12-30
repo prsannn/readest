@@ -18,8 +18,11 @@ const ROUNDS = 2;
 // How long a model may be silent, counted in ticks: those stop when Android
 // freezes the app, so the time it was frozen doesn't count.
 const TICK_S = 5;
-/** Before its answer and within it, until the next model is asked as well. */
-const LATE_S = 40;
+/**
+ * Before its answer and within it, until the next model is asked as well. A
+ * model that is well thinks about a whole book for some 50 seconds.
+ */
+const LATE_S = 75;
 const STALLED_S = 45;
 /** Until it is given up on; longer when there is no other. */
 const GIVE_UP_S = 180;
