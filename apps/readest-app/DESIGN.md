@@ -1239,6 +1239,11 @@ over the reader; one that is worth its whole length opens at its page. The state
 - **A failure names each model and its reason**, and says when it is not the daily limit.
 - **Nothing the case depends on is missing.** When no idea says what the guide calls the book's
   weakest link, the check writes that idea from its pages. The question is one the pages answer.
+  The weakest link is held against the pages too: a view the book only reports is not its own.
+- **The check's remarks are not the reader's.** What it finds wrong goes in a field of its own,
+  which only the copy shows, and a sentence about "the guide" is cut from what it writes.
+- **An index proves nothing.** It names everything, so it and the notes are left out of the text
+  that is read and searched. Names the book doesn't have are listed for the check.
 - **What was left out is said**, on the guide and at its end.
 - **The colours are the cover's** (`coverTint.ts`): a dark panel for the big idea and for
   questions, one muted accent for figures and grades. Grades and progress also differ in

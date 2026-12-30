@@ -32,6 +32,14 @@ const readWords = (words: string) =>
     .split('-')
     .reduce((sum, word) => sum + (NUMBER_WORDS.get(word) ?? 0), 0);
 
+/** Below this share of a text's words in the book, it is in another language. */
+const SAME_LANGUAGE = 0.7;
+/** Names, which don't open a sentence, and numbers. */
+const NAME_OR_NUMBER = new RegExp(
+  `(?<![.!?:]["”’)]*\\s|^)\\b\\p{Lu}\\p{L}+|${NUMBER.source}`,
+  'gu',
+);
+
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const toNumber = (text: string) => Number(text.replace(/,/g, ''));
 
@@ -40,6 +48,7 @@ export class BookIndex {
   private readonly letters: string;
   private readonly at: Uint32Array;
   private readonly numbers: Set<number>;
+  private readonly words: Set<string>;
 
   constructor(readonly text: string) {
     const at = new Uint32Array(text.length + 1);
@@ -55,6 +64,7 @@ export class BookIndex {
     }
     this.letters = letters.join('');
     this.at = at.subarray(0, count);
+    this.words = new Set(wordsOf(text));
     this.numbers = new Set([
       ...(text.match(NUMBER) ?? []).map(toNumber),
       ...(text.match(IN_WORDS) ?? []).map(readWords),
@@ -109,6 +119,18 @@ export class BookIndex {
       }
     }
     return undefined;
+  }
+
+  /** The names and numbers in a text about the book that the book has nowhere. */
+  strangersIn(said: string): string[] {
+    const words = wordsOf(said);
+    if (words.filter((word) => this.words.has(word)).length < words.length * SAME_LANGUAGE) {
+      return [];
+    }
+    const found = said.match(NAME_OR_NUMBER) ?? [];
+    return [...new Set(found)].filter((name) =>
+      /^\d/.test(name) ? !this.hasNumber(toNumber(name)) : !this.words.has(name.toLowerCase()),
+    );
   }
 
   /** Whether the book prints a number, in units or in thousands, millions or billions. */

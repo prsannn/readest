@@ -19,7 +19,7 @@ const ROUNDS = 2;
 // freezes the app, so the time it was frozen doesn't count.
 const TICK_S = 5;
 /** Before its answer and within it, until the next model is asked as well. */
-const LATE_S = 60;
+const LATE_S = 40;
 const STALLED_S = 45;
 /** Until it is given up on; longer when there is no other. */
 const GIVE_UP_S = 180;

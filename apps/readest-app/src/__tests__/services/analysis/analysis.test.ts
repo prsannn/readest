@@ -319,6 +319,8 @@ describe('what the diagrams need', () => {
   });
 });
 
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+
 describe('a guide', () => {
   const words = (from: number, count: number) =>
     Array.from({ length: count }, (_, i) => `w${from + i}`).join(' ');
@@ -339,14 +341,16 @@ describe('a guide', () => {
     JSON.stringify({ type: 'argument', asks: 'What feeds us?', core: 'Trade.', ideas });
   const make = (...replies: string[]) => {
     for (const text of replies) chatMock.mockResolvedValueOnce(text);
-    return analyseBook({
+    return run().then((saved) => saved.result);
+  };
+  const run = (model: CustomTranslator = translator) =>
+    analyseBook({
       appService,
-      translator,
+      translator: model,
       book: { hash: 'g' } as Book,
       bookDoc,
       targetLang: 'en',
-    }).then((saved) => saved.result);
-  };
+    });
   beforeEach(() => {
     chatMock.mockReset();
     chatMock.mockResolvedValue('{}');
@@ -518,6 +522,134 @@ describe('a guide', () => {
     });
   });
 
+  it('never shows what the check says of its own work, and keeps it for the copy', async () => {
+    chatMock
+      .mockResolvedValueOnce(reply(idea(), idea({ title: 'B' }), idea({ title: 'C' })))
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          ideas: [
+            {
+              idea: 1,
+              wrong: 'Nathan said nothing of trade.',
+              holds: 'partly',
+              title: 'Trade fed them',
+              explain:
+                'Ships came in. The guide mistakenly credits Nathan, who is not mentioned in these pages. Bread got cheaper.',
+              question: 'What came?',
+              answer: 'Ships. This guide had it wrong.',
+            },
+            { idea: 2, holds: 'partly', title: 'B', explain: 'The guide overstates this.' },
+          ],
+        }),
+      );
+    const saved = await run();
+    expect(saved.result.map[0]).toMatchObject({
+      title: 'Trade fed them',
+      detail: 'Ships came in. Bread got cheaper.',
+      answer: 'Ships.',
+    });
+    expect(saved.result.map[1]!.detail).toBe('Because it does.');
+    expect(analysisToText(saved)).toContain(
+      'Put right by the check: Trade feeds people (Nathan said nothing of trade.); B',
+    );
+  });
+
+  it('has the proof, the objection and the picture checked as well', async () => {
+    const figure = { kind: 'chain', steps: ['Ships land', 'Bread is cheap'] };
+    const extra = { proof: 'It rests on w5 and on Karbala in 1999.', against: 'Gods are false.' };
+    const result = await make(
+      reply(
+        idea({ ...extra, figure, support: 'weak' }),
+        idea({ title: 'B', figure }),
+        idea({ title: 'C' }),
+      ),
+      JSON.stringify({
+        ideas: [
+          {
+            idea: 1,
+            holds: 'yes',
+            support: 'strong',
+            proof: 'It rests on w5.',
+            against: 'The w5 is late.',
+          },
+          { idea: 2, holds: 'yes', picture: 'no' },
+        ],
+      }),
+    );
+    const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+    expect(prompt).toContain(`PROOF: ${extra.proof}`);
+    expect(prompt).toContain('AGAINST: Gods are false.');
+    expect(prompt).toContain('PICTURE: Ships land > Bread is cheap');
+    expect(result.map[0]).toMatchObject({
+      // Its grade goes with its own proof.
+      support: 'strong',
+      proof: 'It rests on w5.',
+      against: 'The w5 is late.',
+    });
+    expect(result.map.map(({ figure }) => figure?.kind)).toEqual(['chain', undefined, undefined]);
+  });
+
+  it('tells the check which names and numbers are nowhere in the book', async () => {
+    pages[3] = 'The people of Rome had to pay for bread and it was the price of 12 ships in 680. ';
+    const told = {
+      explain: 'The price of bread in Rome had to pay for the ships. It was so at Karbala in 680.',
+      proof: 'Bread was the price of 98,765 ships.',
+    };
+    await make(reply(idea(told), idea({ explain: 'Das Brot der Stadt Rom war teuer im Winter.' })));
+    const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+    expect(prompt).toContain('NOT IN THE BOOK: Karbala, 98,765\n');
+    // In another language than the book's, that says nothing.
+    expect(prompt.match(/NOT IN THE BOOK/g)).toHaveLength(1);
+  });
+
+  it('has what it calls the weakest link checked against the pages too', async () => {
+    const draft = JSON.stringify({
+      ...JSON.parse(reply(idea(), idea({ title: 'B' }), idea({ title: 'C' }))),
+      weakest: { text: 'The book relies on trade.', item: 1, at: 3 },
+    });
+    const weakest = async (verdict?: object) =>
+      (await make(draft, JSON.stringify({ ideas: [], weakest: verdict }))).weakest;
+    expect(await weakest()).toMatchObject({ text: 'The book relies on trade.', item: 0 });
+    const [, { prompt }] = chatMock.mock.calls[1] as [unknown, { prompt: string }];
+    expect(prompt).toMatch(/WEAKEST LINK: The book relies on trade\.\n[^=]*w\d+/);
+    expect(await weakest({ holds: 'yes', text: null })).toMatchObject({
+      text: 'The book relies on trade.',
+    });
+    expect(await weakest({ holds: 'no', text: 'It leaves open whether trade did it.' })).toEqual({
+      text: 'It leaves open whether trade did it.',
+    });
+    expect(await weakest({ holds: 'no', text: null })).toBeUndefined();
+  });
+
+  it('draws no amounts of different things beside each other', async () => {
+    const bars = (...shown: string[]) => ({
+      figure: {
+        kind: 'bars',
+        bars: shown.map((text) => ({ label: text, value: 12, shown: text })),
+      },
+    });
+    pages[3] = 'It was 12 then. ';
+    const { map } = await make(
+      reply(
+        idea(bars('8m lives', '1 judgment')),
+        idea(bars('3 days', '1 day')),
+        idea(bars('$40bn', '$800 million')),
+        idea(bars('40', '12 ships')),
+      ),
+    );
+    expect(map.map(({ figure }) => figure?.kind)).toEqual([undefined, 'bars', 'bars', 'bars']);
+  });
+
+  it('says in the copy how long each model took', async () => {
+    chatMock
+      .mockRejectedValueOnce(new AnswerError('It was cut off.'))
+      .mockResolvedValueOnce(reply(idea()));
+    const saved = await run({ ...translator, baseUrl: GEMINI, model: 'gemini-3.8-flash' });
+    expect(analysisToText(saved)).toMatch(
+      /Time: 0 s in all; gemini-3\.8-flash failed after 0 s; gemini-3\.6-flash 0 s; gemini-3\.6-flash 0 s/,
+    );
+  });
+
   it('shows a quotation from the start of its sentence, and says when it stops short', async () => {
     pages[4] = `${words(400, 60)}. But as it was, ${words(470, 20)}, ${words(490, 10)}. `;
     const result = await make(
@@ -669,7 +801,7 @@ describe('a guide', () => {
       });
     const gemini = {
       ...translator,
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      baseUrl: GEMINI,
       model: 'gemini-3.8-flash',
       thinking: 'off',
     } as CustomTranslator;
@@ -767,13 +899,13 @@ describe('a guide', () => {
         );
       const wait = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
-      it('gets company after a minute, and the first whole answer counts', async () => {
+      it('gets company when it is silent, and the first whole answer counts', async () => {
         chatMock.mockImplementationOnce(hang).mockResolvedValue(reply(idea()));
         const seen: GuideProgress[] = [];
         const made = start({ onProgress: (progress: GuideProgress) => seen.push(progress) });
-        await wait(50);
+        await wait(35);
         expect(asked()).toEqual(['gemini-3.8-flash']);
-        await wait(15);
+        await wait(10);
         const saved = await made;
         expect(saved.model).toBe('gemini-3.6-flash');
         expect(analysisToText(saved)).toContain('gemini-3.8-flash (It took longer.)');
@@ -793,7 +925,7 @@ describe('a guide', () => {
         const whole = reply(idea(), idea({ title: 'A "second" one' }));
         chatMock
           .mockImplementationOnce(async (_config, { onText }) => {
-            await new Promise((resolve) => setTimeout(resolve, 40_000));
+            await new Promise((resolve) => setTimeout(resolve, 30_000));
             for (const share of [0.55, 1]) {
               onText(whole.slice(0, whole.length * share));
               await new Promise((resolve) => setTimeout(resolve, 40_000));
@@ -866,13 +998,7 @@ describe('a guide', () => {
 
   it('stands without the check when that fails', async () => {
     chatMock.mockResolvedValueOnce(reply(idea())).mockRejectedValueOnce(new Error('busy'));
-    const saved = await analyseBook({
-      appService,
-      translator,
-      book: { hash: 'g' } as Book,
-      bookDoc,
-      targetLang: 'en',
-    });
+    const saved = await run();
     expect(saved.result.map).toHaveLength(1);
     expect(analysisToText(saved)).toContain('Not checked: busy');
   });
@@ -881,13 +1007,7 @@ describe('a guide', () => {
     chatMock
       .mockResolvedValueOnce(reply(idea(), idea({ title: 'B' }), idea(), idea()))
       .mockResolvedValueOnce(JSON.stringify({ ideas: [{ idea: 2, holds: 'no' }] }));
-    const saved = await analyseBook({
-      appService,
-      translator,
-      book: { hash: 'g' } as Book,
-      bookDoc,
-      targetLang: 'en',
-    });
+    const saved = await run();
     expect(saved.result.map).toHaveLength(3);
     expect(analysisToText(saved)).toContain('Dropped by the check: B');
   });

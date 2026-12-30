@@ -220,10 +220,25 @@ const MIN_FRONT_BLOCK_CHARS = 120;
 const isProse = ({ text, blocks }: SectionText) =>
   text.length >= MIN_FRONT_CHARS && text.length / blocks.length >= MIN_FRONT_BLOCK_CHARS;
 
+/** What stands after the last chapter; few books declare it. */
+const AFTER_TITLE =
+  /^(?:(?:select(?:ed)? |general )?(?:bibliography|index)|references|works cited|further reading|sources|(?:end ?)?notes)$/i;
+/** An index is in many lines that end without a full stop, in any language. */
+const MIN_LIST_LINES = 40;
+const MAX_LIST_SENTENCES = 0.1;
+/** Whether a section is an index, notes or the like: they name everything, and tell nothing. */
+const isAfter = ({ text, blocks }: SectionText) => {
+  const lines = blocks.map((start, i) => text.slice(start, blocks[i + 1]).trim());
+  if (AFTER_TITLE.test(lines[0] ?? '')) return true;
+  const sentences = lines.filter((line) => /[.!?…。！？]["”’»)\]]*$/.test(line));
+  return lines.length >= MIN_LIST_LINES && sentences.length < lines.length * MAX_LIST_SENTENCES;
+};
+
 /**
  * The sections up to the page at `location`, and where in the last one it
  * starts; without one, to the end of the book. With `withFront`, an
  * introduction before the first chapter too: of a book that argues it is part.
+ * An index or notes at the end are then left out.
  */
 async function* readSections(
   bookDoc: BookDoc,
@@ -240,6 +255,7 @@ async function* readSections(
     if (!isStory(index) && !isFront) continue;
     const section = await loadSection(bookDoc, index);
     if (isFront && !isProse(section)) continue;
+    if (withFront && isAfter(section)) continue;
     const end = location && index === current ? section.offsetOf(location) : section.text.length;
     yield { index, end, section };
   }

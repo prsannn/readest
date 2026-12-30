@@ -222,6 +222,35 @@ describe('front matter', () => {
     expect(all.some(({ text }) => text.includes('One of the chapters'))).toBe(false);
   });
 
+  it('leaves out an index and notes at the end, when a whole book is judged', async () => {
+    const pages = [
+      `<p>${'Trade feeds us all. '.repeat(20)}</p>`,
+      // A chapter in short lines, as of a play, is no list.
+      '<p>HAMLET. To be, or not to be.</p>'.repeat(80),
+      `<h1>Notes on Method</h1><p>${'We asked them twice. '.repeat(20)}</p>`,
+      `<h1>Notes</h1>${'<p>1. See Smith on trade, page 12.</p>'.repeat(9)}`,
+      `<p>Register</p>${'<p>Trade, 12, 45, 67–9</p>'.repeat(80)}`,
+    ];
+    const sections = pages.map((html, index) => ({
+      id: `s${index}`,
+      createDocument: async () => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.body.innerHTML = html;
+        return doc;
+      },
+    }));
+    const bookDoc = { sections } as unknown as BookDoc;
+    const read = async (withFront: boolean) => {
+      const seen = new Set<number>();
+      for await (const { position } of readPassages(bookDoc, 0, undefined, withFront)) {
+        seen.add(Math.floor((position - 1) / 100_000_000));
+      }
+      return [...seen];
+    };
+    expect(await read(false)).toEqual([0, 1, 2, 3, 4]);
+    expect(await read(true)).toEqual([0, 1, 2]);
+  });
+
   it('keeps a story that starts at the first section', async () => {
     const sections = ['Anna met Boris.', 'Anna left.'].map((text, index) => ({
       id: `s${index}`,
