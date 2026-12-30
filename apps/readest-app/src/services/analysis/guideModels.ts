@@ -7,7 +7,7 @@
 import { AnswerError, isDailyLimit, isTurnedAway } from '@/services/translators/custom/aiErrors';
 import { GEMINI_MODELS, SMALL_GEMINI_MODEL } from '@/services/translators/custom/gemini';
 import { lightModelOf } from '@/services/translators/custom/openaiCompatible';
-import { isUnready, noteTrouble } from '@/store/aiUsageStore';
+import { isUnready, isUsedUp, noteTrouble } from '@/store/aiUsageStore';
 import type { CustomTranslator } from '@/types/translation';
 import { stubTranslation as _ } from '@/utils/misc';
 
@@ -121,9 +121,12 @@ export class GuideWriter {
     const prompt = new Set(this.writers);
     let open = this.writers;
     for (let round = 1; ; round++) {
+      // The reader's choice stands even if that one was slow the last time.
+      const isLast = (writer: CustomTranslator) =>
+        writer === this.chosen ? isUsedUp(writer) : isUnready(writer);
       const ordered = [
-        ...open.filter((writer) => !isUnready(writer)),
-        ...open.filter((writer) => isUnready(writer)),
+        ...open.filter((writer) => !isLast(writer)),
+        ...open.filter((writer) => isLast(writer)),
       ];
       const found = await this.race(ordered, options, tries, fail, prompt);
       if (found) {

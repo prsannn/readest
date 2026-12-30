@@ -27,7 +27,7 @@ import {
   type BookMark,
   type GuideProgress,
 } from '@/services/analysis/analysis';
-import { useAIUsageStore } from '@/store/aiUsageStore';
+import { noteResponse, noteTrouble, useAIUsageStore } from '@/store/aiUsageStore';
 import type { Book } from '@/types/book';
 import type { BookDoc } from '@/libs/document';
 import type { AppService } from '@/types/system';
@@ -355,7 +355,11 @@ describe('a guide', () => {
       bookDoc,
       targetLang: 'en',
     });
+  let untouched: string[] | undefined;
   beforeEach(() => {
+    // Some tests put a page of their own into the book.
+    untouched ??= [...pages];
+    pages.splice(0, pages.length, ...untouched);
     chatMock.mockReset();
     chatMock.mockResolvedValue('{}');
     passagesMock.mockImplementation(async function* () {
@@ -672,7 +676,7 @@ describe('a guide', () => {
         chatMock.mockReset();
         return (await rewrite(told)).result.map[0]!.title;
       };
-      expect(await kept({ ...plain, explain: `${plain.explain} 40 went.` })).toBe(heavy.title);
+      expect(await kept({ ...plain, explain: `${plain.explain} 98765 went.` })).toBe(heavy.title);
       expect(await kept({ ...plain, explain: `The people of Rome had no bread.` })).toBe(
         heavy.title,
       );
@@ -730,6 +734,10 @@ describe('a guide', () => {
       text: 'It leaves open whether trade did it.',
     });
     expect(await weakest({ holds: 'no', text: null })).toBeUndefined();
+    // What it thinks of the claim is not the claim.
+    expect(
+      await weakest({ holds: 'no', text: 'The author does not lean on it. He leans most on tea.' }),
+    ).toBeUndefined();
   });
 
   it('draws no amounts of different things beside each other', async () => {
@@ -888,6 +896,102 @@ describe('a guide', () => {
     });
   });
 
+  it('is graded by what its proof consists of, however sure the AI is', async () => {
+    const graded = (basis: string, support = 'strong') => ({ basis, support, proof: 'So.' });
+    const { map } = await make(
+      reply(idea(), idea(), idea(), idea()),
+      JSON.stringify({
+        ideas: [
+          graded('counted'),
+          graded('story'),
+          graded('word'),
+          graded('document', 'mixed'),
+        ].map((verdict, i) => ({ idea: i + 1, holds: 'yes', ...verdict })),
+      }),
+    );
+    expect(map.map(({ support }) => support)).toEqual(['strong', 'mixed', 'weak', 'mixed']);
+  });
+
+  it('does not end a little way into the next chapter', async () => {
+    passagesMock.mockImplementation(async function* () {
+      for (const [i, text] of pages.entries()) {
+        const section = i < 16 ? 0 : 1;
+        const page = section ? i - 16 : i;
+        yield { position: section * 1e8 + (page + 1) * text.length, text, cfiAt: () => 'mark' };
+      }
+    });
+    const first = words(1000, 6);
+    const { map } = await make(
+      reply(
+        idea({ from: 3, to: 4, first, last: words(1644, 6) }),
+        idea({ from: 4, to: 4, first: words(1500, 6), last: words(1690, 6) }),
+      ),
+    );
+    expect(map[0]!.read!.start).toBe(at('w1000'));
+    expect(map[0]!.read!.closes).toMatch(/w1599\.$/);
+    // One that is about both keeps both.
+    expect(map[1]!.read!.closes).not.toMatch(/w1599\.$/);
+  });
+
+  describe('when its parts do not belong together', () => {
+    const story = 'The baker counted his loaves and the miller hid the flour in the well. ';
+    const elsewhere = 'The king kept a tame bear that danced for the guests at supper. ';
+    const pagesWith = async (mended: object, extra: object = {}) => {
+      pages[3] = story;
+      pages[20] = elsewhere;
+      chatMock
+        .mockResolvedValueOnce(
+          reply(
+            idea({
+              from: 1,
+              to: 1,
+              explain: 'The miller hid the flour in the well, and that well had more than that.',
+              quote: story.trim(),
+              question: 'Why did the king keep a tame bear?',
+              answer: 'It danced for the guests at supper.',
+              ...extra,
+            }),
+            idea(),
+          ),
+        )
+        .mockResolvedValueOnce('{}')
+        .mockResolvedValueOnce(JSON.stringify({ ideas: [{ idea: 1, ...mended }] }));
+      const saved = await run();
+      return { saved, idea: saved.result.map[0]! };
+    };
+    const sound = {
+      question: 'Why did the miller hide the flour?',
+      answer: 'The baker counted his loaves.',
+    };
+
+    it('gets a question that its pages answer', async () => {
+      const { saved, idea } = await pagesWith({ ...sound, title: 'Not asked for', explain: 'So.' });
+      expect(idea).toMatchObject({ ...sound, title: 'Trade feeds people' });
+      const [, { prompt }] = chatMock.mock.calls[2] as [unknown, { prompt: string }];
+      expect(prompt).toContain('THESE PAGES DO NOT ANSWER THE QUESTION');
+      expect(prompt).toContain(story.trim());
+      expect(prompt).not.toContain('IDEA 2');
+      expect(analysisToText(saved)).toContain('Sent back: 1 (question)');
+    });
+
+    it('keeps the one it had when the new one is no better', async () => {
+      const { idea } = await pagesWith({
+        question: 'Why did the bear dance at supper?',
+        answer: 'For the king.',
+      });
+      expect(idea.question).toBe('Why did the king keep a tame bear?');
+    });
+
+    it('gets a quotation from its pages, and is told from them', async () => {
+      const quote = 'The baker counted his loaves and the miller hid the flour in the well.';
+      const mended = { quote, title: 'The miller hid the flour', explain: 'In the well.' };
+      const { idea, saved } = await pagesWith(mended, { ...sound, quote: elsewhere.trim() });
+      expect(idea.quote!.text).toBe(quote);
+      expect(idea).toMatchObject({ title: mended.title, detail: mended.explain, ...sound });
+      expect(analysisToText(saved)).toContain('Sent back: 1 (quote)');
+    });
+  });
+
   it('takes a better question from the check, and the lower of two grades', async () => {
     const verdict = { holds: 'yes', question: 'What if none came?', answer: 'Hunger.' };
     const { map } = await make(
@@ -1026,10 +1130,31 @@ describe('a guide', () => {
           'gemini-3.6-flash',
         ]);
         expect(seen.at(-1)).toMatchObject({ step: 'checking', models: ['gemini-3.6-flash'] });
-        // The next guide starts with one that is not known to be slow.
+        // The next guide starts with the chosen one all the same.
         chatMock.mockClear();
         await start();
-        expect(asked()[0]).toBe('gemini-3.6-flash');
+        expect(asked()[0]).toBe('gemini-3.8-flash');
+      });
+
+      it('is asked first when it was chosen, unless it has none left', async () => {
+        const gemini = (model: string) => ({ ...translator, baseUrl: GEMINI, model });
+        chatMock.mockRejectedValue(refusal(503));
+        const failed = () => expect(start()).rejects.toThrow();
+        noteTrouble(gemini('gemini-3.8-flash'), 'slow');
+        noteTrouble(gemini('gemini-3.6-flash'), 'slow');
+        const first = failed();
+        await wait(1);
+        // The others are asked by how they did last.
+        expect(asked()).toEqual(['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.6-flash']);
+        await wait(70);
+        await first;
+        chatMock.mockClear();
+        const usedUp = '{"error": {"details": [{"quotaId": "PerDay", "quotaValue": "20"}]}}';
+        await noteResponse(gemini('gemini-3.8-flash'), new Response(usedUp, { status: 429 }));
+        const second = failed();
+        await wait(70);
+        await second;
+        expect(asked()[0]).toBe('gemini-3-flash-preview');
       });
 
       it('is left alone once it is answering, and its ideas can be seen coming', async () => {
@@ -1104,7 +1229,7 @@ describe('a guide', () => {
   it('says in the copy where its pages start and stop', async () => {
     const result = await make(reply(idea({ first: words(150, 6), last: words(694, 6) })));
     const text = analysisToText({ result, marks, chars: 12_000, createdAt: 0 });
-    expect(text).toMatch(/Pages: 5% to \d+%, \d+ min\. “w150 w151 .*…” to “…w1190 .*”/);
+    expect(text).toMatch(/Pages: 5% to \d+%, \d+ min\. “w150 w151 .*…” to “…w1090 .*”/);
   });
 
   it('stands without the check when that fails', async () => {

@@ -224,7 +224,7 @@ Otherwise read all of it and reply with one JSON object with these fields:
 - "asks": the one question the book sets out to answer, in at most 14 words, as a curious person would ask it aloud, in everyday words.
 - "core": its answer, in one sentence of at most 25 everyday words that the author would sign.
 - "threads": before you choose the ideas, 6 to 12 claims that run through the book: what the author builds on, comes back to in several chapters, or takes sides on. One string each: the claim in at most 10 words, and the marks of its places, such as "Owners paid less than they had promised [12, 40, 77]".
-- "ideas": 4 to 8 ideas, chosen from the threads, that together make up the book's case, in the order that makes each easier to follow after the one before. Take what the case would fall without, wherever in the book it is, and never two ideas that say the same. A book that goes from one case to the next, such as a history of many countries, faiths or companies, has its ideas in what runs through the cases and in what the author comes back to, not in one case each. Give the longest and most closely argued chapters the most ideas: what the book works out step by step, such as its central number or finding, is an idea of its own, and so is the claim you name in "weakest". Look at the last third of the book as hard as at the first. Each idea has:
+- "ideas": 4 to 8 ideas, chosen from the threads, that together make up the book's case, in the order that makes each easier to follow after the one before. Take what the case would fall without, wherever in the book it is, and never two ideas that say the same, nor one that only explains a word or sets the scene. A book that goes from one case to the next, such as a history of many countries, faiths or companies, has its ideas in what runs through the cases and in what the author comes back to, not in one case each. Give the longest and most closely argued chapters the most ideas: what the book works out step by step, such as its central number or finding, is an idea of its own, and so is the claim you name in "weakest". Look at the last third of the book as hard as at the first. Each idea has:
   - "title": the idea itself as ${TITLE}.
   - "explain": 40 to 60 words: what the idea means, why it is so, and the best case the book gives for it, with its names and numbers. Someone else writes it up from the pages of the book, so get it right rather than fine.
   - "label": a name of at most 5 words. "note": at most 14 words: for argument, the main evidence given; for explanation, the idea in short; for practical, the situation in which the rule applies, written to follow the word "if"; for narrative, what it led to.
@@ -238,7 +238,7 @@ Otherwise read all of it and reply with one JSON object with these fields:
   - for narrative only: "when", the date or period as the book gives it, and, only where the book says what else could have been done, "options", 2 or 3 of {"text", "chosen"}, each at most 8 words, with "chosen" true for what was done.
 - "links": only for explanation, how the ideas connect: up to 10 of {"from", "to", "label"}, where "from" and "to" are the numbers of two ideas, counted from 1, and "label" says in at most 5 words what the first does to the second.
 - "weakest": {"text", "item", "at"}: the one claim the book itself makes and most depends on that is least supported, and why, in at most 35 words. Not one it only reports, or leaves to the reader to decide. "item" is its number, "at" the mark where the book argues it.
-- "chapters": every chapter in order, each {"title", "at", "point", "rating", "reason"}. "point" is its main point in at most 25 words. "rating" is "must", "worth", "skim" or "skip" for a reader who has this guide: "must" for at most one chapter in four, where an idea above has its proof. "skip" is no insult. And "reason" says why in at most 12 words.
+- "chapters": every chapter in order, one entry for each and never several in one, each {"title", "at", "point", "rating", "reason"}. "point" is its main point in at most 25 words. "rating" is "must", "worth", "skim" or "skip" for a reader who has this guide: "must" for at most one chapter in four, where an idea above has its proof. "skip" is no insult. And "reason" says why in at most 12 words.
 - "skipped": 1 to 3 of {"title", "why", "from", "to", "first", "last"}: the best parts of the book that this guide leaves out, such as a portrait or a story, which someone may want to read for themselves, with "first" and "last" as above. "title" says what it is in at most 7 words, "why" what is good about it in at most 16.
 Be blunt about weak evidence and padding. Never invent a claim, a chapter or a place, and never add to the book's case what you only know from elsewhere.
 Write the text in ${targetLang}, except each "quote", which stays in the book's language, the field names and the fixed values. Plain text in every field: no markdown, no em dashes.`;
@@ -274,7 +274,8 @@ FINISHED:
 "proof": "Snow counted the dead house by house and asked about their water. What in it killed them he could not show."
 "against": "The deaths were already falling when the pump was shut, as most people had fled, so shutting it proves little."
 "question": "Why did the brewers who lived matter as much to Snow as the neighbours who died?"
-"answer": "They breathed the same air but did not drink the water. If the air carried cholera, they should have died as well."`;
+"answer": "They breathed the same air but did not drink the water. If the air carried cholera, they should have died as well."
+"weakest": {"text": "The water itself made people ill. Snow saw who drank it and who died, but never found what was in it."}`;
 
 const buildWritingPrompt = (
   targetLang: string,
@@ -289,26 +290,35 @@ Reply with one JSON object {"ideas": [...], "weakest": {...}}. "ideas" has one e
 - "wrong": what is wrong with the draft, in at most 25 words; null when nothing is but its style.
 - "holds": "yes" when the pages bear the draft out; "partly" when they say something narrower, weaker or different in a way that matters, or when the draft uses a name or number listed as NOT IN THE BOOK; "no" when they say something else.
 - "read": {"first", "last"}, the part of these pages that someone should read in the author's own words: where the proof itself is laid out, with its numbers, documents or examples. About ${Math.round(passageChars / 6)} words, within one stretch. Fewer when the proof is short: stop where the book goes on to something else. "first" and "last" are its first and its last 6 to 10 words, copied exactly. Start with a paragraph, and not with one that only announces what is to come. null when these pages do not prove the idea.
+- "quote": the sentence in "read" that says best what the idea claims, not one that is merely witty or near it: whole, from its first word to its last, 8 to 30 words, copied exactly, letter by letter. When no sentence there says it, look again whether "read" is the right part.
 - "title": ${TITLE}. It says what the draft's title is after, as far as the pages bear it out.
 - "explain": 50 to 85 words, told from "read". Start with the case itself: who did what, where and when. End with what it shows. One case, not a tour of several. Explain any term. Leave out what is listed as NOT IN THE BOOK.
+- "basis": what the proof in "read" consists of: "counted" (figures, measurements or research), "document" (records, letters or laws of the time that show this very thing), "story" (one case or a few, or a tale handed down, as in scripture) or "word" (the author's own reasoning or say-so).
 - "support": how well the book proves the title as it is worded: "strong" only when sourced data, research or documents show that very thing; "mixed"; or "weak" for anecdote or assertion. A forecast, a person's motives, or the word of one side in a quarrel is "mixed" at most. ${ON_BELIEFS}
-- "proof": what proof these pages give for the title, and what is missing, in at most 22 words, with nothing in it that you only know from elsewhere.
+- "proof": what proof these pages give for the title, and what is missing, in at most 22 words, with nothing in it that you only know from elsewhere. Say the proof itself, not "The author describes".
 - "against": ${AGAINST}
 - "figure": ${FIGURE}
 - "question" and "answer": a question that "read" answers. It goes to the heart of the idea, asks why, how, or what would happen if, in at most 20 words, and cannot be answered from the title, or by a name, a date or a list. The answer in at most 45 words a person would say aloud.
-- "quote": the sentence of these pages that says the title itself best, not one that is merely witty or near it: whole, from its first word to its last, 8 to 30 words, copied exactly, letter by letter; null when no sentence says it.
 When the pages are merely about something else, and the idea may stand elsewhere in the book, "holds" is "yes" and every other field but "idea" is null.
-"weakest" is about the claim under WEAKEST LINK, which the draft calls the one the book most depends on and proves least: {"holds": "yes" when the book itself makes that claim and leans on it, or "no"; "text": when it holds, the same claim in plain words, and otherwise the claim that the book does lean on and proves least, going by all the pages here, and why, in at most 35 words, or null when there is none}. An author who sets out several views and leaves the choice to the reader leans on none of them.
+"weakest" is about the claim under WEAKEST LINK, which the draft calls the one the book most depends on and proves least. Its fields: "wrong", what is wrong with it, as a note to the editor, or null; "holds", "yes" when the book itself makes that claim and rests on it, or "no", as when the author sets out several views and leaves the choice to the reader; and "text", the claim itself as a full sentence, and then what proof it lacks, together at most 35 words, as in the example. When it does not hold, take the claim that the book does rest on and proves least, going by all the pages here; null when there is none.
 An entry marked TO WRITE is not an idea yet, but a claim the book's case depends on and the draft forgot. Write the idea from its pages, with all the fields above. When its pages do not argue it, or another idea already says it, "holds" is "no" and "title" is null.
 Write in ${targetLang}, except each "quote", "first" and "last", which stay in the book's language, the field names and the fixed values. Plain text in every field: no markdown, no em dashes.`;
 
-const buildPlainPrompt = (
+const buildMendingPrompt = (
   targetLang: string,
-) => `You make short texts plain. Each tells one idea of a book, in words too heavy for its reader, who is clever, knows nothing of the subject, and stops at the first dull sentence. Say the same as a good talker would: short, common words, short sentences, and people who do things. Use none of the words listed as TOO HEAVY, nor others like them: say what they mean.
-Keep the claim, and every fact, name and number that matters. Add none.
+) => `You mend ideas in a guide to a book. Each comes with what is WRONG with it, and with the pages of the book that the guide sends its reader to. Its reader is clever, knows nothing of the subject, and stops at the first dull sentence, so write as a good talker talks: short, common words, short sentences, and people who do things.
+TOO HEAVY names words that are not the author's: say what they mean instead, and use no others like them.
+THE QUOTE IS NOT FROM THESE PAGES means that the idea and its pages have come apart: tell the idea from these pages.
+THESE PAGES DO NOT ANSWER THE QUESTION means that the reader could not know: ask one they answer.
 This is how a draft should change:
 ${EXAMPLE}
-Reply with one JSON object {"ideas": [{"idea", "title", "explain"}]}: the number of the text; its title, a full sentence of at most 14 words that says who does what; and the rest, in 50 to 85 words. In ${targetLang}. No markdown, no em dashes.`;
+Reply with one JSON object {"ideas": [...]}, one entry for each, with these fields, in this order:
+- "idea": its number.
+- "quote": the sentence of these pages that says best what the idea claims: whole, 8 to 30 words, copied exactly, letter by letter, in the book's language.
+- "title": the same claim, as far as these pages bear it out, as a full sentence of at most 14 words that says who does what.
+- "explain": 50 to 85 words, with nothing in them that is neither in the idea nor on these pages. Start with the case itself: who did what, where and when. End with what it shows.
+- "question" and "answer": a question that someone who has read these pages can answer, and that goes to the heart of the idea: why, how, or what would happen if, in at most 20 words, not answered by the title. The answer in at most 45 words a person would say aloud.
+Never speak of the guide, the draft or "these pages". Write in ${targetLang}. No markdown, no em dashes.`;
 
 const buildNotesPrompt =
   () => `You take notes on one part of a long book, for someone who will study the whole book from your notes. Numbers in double brackets, such as [[12]], mark places in it.
@@ -324,6 +334,8 @@ interface CollectedBook {
   text: string;
   /** Where its paragraphs and headings start. */
   blocks: number[];
+  /** Where its files start, which are mostly chapters. */
+  sections: number[];
   cfiAt: (at: number, end?: number) => Promise<string>;
 }
 
@@ -345,6 +357,7 @@ export const collectBook = async (
   const marks: BookMark[] = [];
   const texts: string[] = [];
   const blocks: number[] = [];
+  const sections: number[] = [];
   const places: { start: number; section: number; offset: number }[] = [];
   let pieces: string[] = [];
   let partStart = 0;
@@ -364,6 +377,7 @@ export const collectBook = async (
       marks.push({ cfi: cfiAt(0), start: chars, section });
       pieces.push(`\n[[${marks.length}]] `);
     }
+    if (section !== places.at(-1)?.section) sections.push(chars);
     places.push({
       start: chars,
       section,
@@ -383,7 +397,7 @@ export const collectBook = async (
       end === undefined ? undefined : from + end - at,
     );
   };
-  return { parts, marks, chars, text: texts.join(''), blocks, cfiAt };
+  return { parts, marks, chars, text: texts.join(''), blocks, sections, cfiAt };
 };
 
 const text = (value: unknown) =>
@@ -413,6 +427,14 @@ const isOneKind = (bars: { shown: string }[]) => {
 const SCALES = new Set(['bn', 'billion', 'm', 'mn', 'million', 'k', 'thousand', 'tn', 'trillion']);
 
 /** A picture that is whole, or none. */
+/** How good a proof is by what it consists of. */
+const BASES = new Map<string, Support>([
+  ['counted', 'strong'],
+  ['document', 'strong'],
+  ['story', 'mixed'],
+  ['word', 'weak'],
+]);
+
 const toFigure = (value: unknown): Figure | undefined => {
   const raw = objectOf(value);
   if (raw['kind'] === 'bars') {
@@ -741,13 +763,27 @@ const PARAGRAPH_CHARS = 1_500;
 const SENTENCE_END = /[.!?]["”’)]*\s/g;
 
 /** Turns what the AI pointed to into places in the book, and drops what the book doesn't bear out. */
+/** The spot in a stretch of the book that holds most of what is said. */
+const spotFor = (said: string, evidence: Evidence, whole: string, from: number, to: number) => {
+  let best = { share: 0, start: from, end: from };
+  for (let start = from; start < to; start += SPOT_CHARS / 4) {
+    const end = Math.min(to, start + SPOT_CHARS);
+    const share = evidence.covers(said, whole.slice(start, end));
+    if (share > best.share) best = { share, start, end };
+    if (end === to) break;
+  }
+  return best;
+};
+
 const settle = async (
   draft: DraftAnalysis,
   book: CollectedBook,
   index: BookIndex,
   evidence: Evidence,
+  /** Has the ideas put right that don't fit the pages they are now given. */
+  mend: (passages: (Stretch | null)[]) => Promise<DraftAnalysis['map']>,
 ): Promise<AnalysisResult> => {
-  const { marks, chars, blocks, text: whole, cfiAt } = book;
+  const { marks, chars, blocks, sections, text: whole, cfiAt } = book;
   const passageOf = ({ from, to, first, last }: Span, most = Infinity) => {
     const start = marks[from - 1]!.start;
     const end = Math.min(endOf(marks, chars, to), start + most);
@@ -821,17 +857,7 @@ const settle = async (
     const own = passages[i];
     if (!own || !question) continue;
     const answered = `${question} ${answer ?? ''}`;
-    /** The spot in a stretch that answers it best. */
-    const spotIn = (from: number, to: number) => {
-      let best = { share: 0, start: from, end: from };
-      for (let start = from; start < to; start += SPOT_CHARS / 4) {
-        const end = Math.min(to, start + SPOT_CHARS);
-        const share = evidence.covers(answered, whole.slice(start, end));
-        if (share > best.share) best = { share, start, end };
-        if (end === to) break;
-      }
-      return best;
-    };
+    const spotIn = (from: number, to: number) => spotFor(answered, evidence, whole, from, to);
     const within = spotIn(own.start, own.end).share;
     const near = [
       spotIn(Math.max(0, own.start - target / 2), own.start),
@@ -840,6 +866,16 @@ const settle = async (
     if (near.share < MIN_EVIDENCE || near.share < within * CLEARLY_BETTER) continue;
     if (near.start < own.start) own.start = openingAt(near.start);
     else own.end = closingAt(near.end);
+  }
+  // Not a little way into another chapter, at either end.
+  for (const own of passages) {
+    if (!own) continue;
+    const small = (own.end - own.start) / 3;
+    for (const at of sections) {
+      if (at <= own.start || at >= own.end) continue;
+      if (own.end - at < small) own.end = whole.slice(0, at).trimEnd().length;
+      else if (at - own.start < small) own.start = at;
+    }
   }
   // The longest give way first when there are too many pages.
   const lengthOf = (passage: Stretch | null) => (passage ? passage.end - passage.start : 0);
@@ -885,7 +921,8 @@ const settle = async (
       cfi: await cfiAt(from, end),
     };
   };
-  const { left, map, ...rest } = draft;
+  const { left, map: _map, ...rest } = draft;
+  const map = await mend(passages);
   return {
     ...rest,
     map: await Promise.all(
@@ -1031,7 +1068,9 @@ const check = async (
     const verdict = verdicts.get(i + 1) ?? {};
     const isOff = verdict['holds'] === 'partly' || verdict['holds'] === 'no';
     const [title, detail] = [toReader(verdict['title']), toReader(verdict['explain'])];
-    const support = oneOf(SUPPORTS, verdict['support']);
+    const grades = [oneOf(SUPPORTS, verdict['support']), BASES.get(text(verdict['basis']))];
+    // The poorer one: an AI that is asked how good a proof is says "strong".
+    const support = SUPPORTS.findLast((grade) => grades.includes(grade));
     const proof = toReader(verdict['proof']);
     const [question, answer] = [toReader(verdict['question']), toReader(verdict['answer'])];
     if (isOff && title) {
@@ -1123,50 +1162,96 @@ const check = async (
   };
 };
 
+/** A question is answered on its pages when they hold this share of what the best place does. */
+const MIN_ANSWERED = 0.7;
 const NUMBERS = /\d+(?:[.,]\d+)*/g;
+type Flaw = 'words' | 'quote' | 'question';
 
-/** Has the ideas said again that are still in heavier words than the book's. */
-const makePlain = async (
-  draft: DraftAnalysis,
-  index: BookIndex,
-  plainness: Plainness,
+/**
+ * Has the ideas put right in which something can be told to be wrong: words
+ * heavier than the book's, a quotation from elsewhere, or a question that the
+ * pages leave open. Whatever comes back is held to the same.
+ */
+const mendIdeas = async (
+  map: DraftAnalysis['map'],
+  passages: (Stretch | null)[],
+  book: CollectedBook,
+  { index, evidence, plainness }: { index: BookIndex; evidence: Evidence; plainness: Plainness },
   request: (prompt: string) => Promise<string>,
-): Promise<DraftAnalysis> => {
+): Promise<{ map: DraftAnalysis['map']; flaws: Flaw[][] }> => {
+  const { text: whole, chars } = book;
   const told = ({ title, detail }: { title: string; detail: string }) => `${title}\n${detail}`;
-  const heavy = draft.map.flatMap((idea, i) =>
-    (plainness.weigh(told(idea)) ?? 0) > TOO_HEAVY ? [{ idea, i }] : [],
-  );
-  if (!heavy.length) return draft;
-  const raw = await readJson(
-    await request(
-      heavy
-        .map(
-          ({ idea, i }) =>
-            `IDEA ${i + 1}: ${told(idea)}\nTOO HEAVY: ${plainness.heavyWords(told(idea)).join(', ')}`,
-        )
-        .join('\n\n'),
-    ),
-  );
-  const map = [...draft.map];
-  for (const { idea, i } of heavy) {
-    const said = list(raw?.['ideas']).find((entry) => Number(entry['idea']) === i + 1) ?? {};
+  const weightOf = (idea: { title: string; detail: string }) => plainness.weigh(told(idea)) ?? 0;
+  const isWithin = (said: string, pages: Stretch) => !!index.find(said, pages.start, pages.end);
+  const isAnswered = (asked: string, pages: Stretch) => {
+    const best = spotFor(asked, evidence, whole, 0, chars).share;
+    const here = spotFor(asked, evidence, whole, pages.start, pages.end).share;
+    // Nowhere in the book, as in another language, it says nothing.
+    return best < MIN_EVIDENCE || here >= best * MIN_ANSWERED;
+  };
+  const flaws = map.map((idea, i): Flaw[] => {
+    const pages = passages[i];
+    const found: Flaw[] = weightOf(idea) > TOO_HEAVY ? ['words'] : [];
+    if (!pages) return found;
+    const { said, question, answer = '' } = idea;
+    if (said && index.find(said) && !isWithin(said, pages)) found.push('quote');
+    if (question && !isAnswered(`${question} ${answer}`, pages)) found.push('question');
+    return found;
+  });
+  if (!flaws.some((found) => found.length)) return { map, flaws };
+  const entries = map.flatMap((idea, i) => {
+    const pages = passages[i];
+    const found = flaws[i]!;
+    if (!found.length) return [];
+    const wrong = {
+      words: `TOO HEAVY: ${plainness.heavyWords(told(idea)).join(', ')}`,
+      quote: 'THE QUOTE IS NOT FROM THESE PAGES',
+      question: 'THESE PAGES DO NOT ANSWER THE QUESTION',
+    };
+    return [
+      [
+        `IDEA ${i + 1}: ${told(idea)}`,
+        `QUOTE: ${idea.said ?? ''}`,
+        `QUESTION: ${idea.question ?? ''}\nANSWER: ${idea.answer ?? ''}`,
+        `WRONG: ${found.map((flaw) => wrong[flaw]).join('; ')}`,
+        ...(pages ? [`\nPAGES:\n${withLines(book, pages)}`] : []),
+      ].join('\n'),
+    ];
+  });
+  const raw = await readJson(await request(entries.join('\n\n=====\n\n')));
+  const mended = map.map((idea, i) => {
+    const said = list(raw?.['ideas']).find((entry) => Number(entry['idea']) === i + 1);
+    const found = flaws[i]!;
+    if (!said || !found.length) return idea;
+    const pages = passages[i];
+    const now = { ...idea };
+    const quote = text(said['quote']);
+    const isQuoted = found.includes('quote') && !!pages && isWithin(quote, pages);
+    if (isQuoted) now.said = quote;
+    const [question, answer] = [toReader(said['question']), toReader(said['answer'])];
+    if (found.includes('question') && pages && question && answer) {
+      if (isAnswered(`${question} ${answer}`, pages)) Object.assign(now, { question, answer });
+    }
     const plain = { title: toReader(said['title']), detail: toReader(said['explain']) };
-    if (!plain.title || !plain.detail) continue;
-    const isPlainer = (plainness.weigh(told(plain)) ?? 0) < plainness.weigh(told(idea))!;
-    // It had no pages before it, so it can know nothing new.
-    const had = new Set([...(told(idea).match(NUMBERS) ?? []), ...strangersOf(idea, index)]);
-    const isSame = [
-      ...(told(plain).match(NUMBERS) ?? []),
-      ...strangersOf({ detail: told(plain) }, index),
-    ].every((fact) => had.has(fact));
-    if (isPlainer && isSame) map[i] = { ...idea, ...plain };
-  }
-  return { ...draft, map };
+    if ((found.includes('words') || isQuoted) && plain.title && plain.detail) {
+      const isPlain = weightOf(plain) < Math.max(weightOf(idea), TOO_HEAVY);
+      // Nothing that is neither in the idea nor on its pages.
+      const known = `${told(idea)}\n${pages ? whole.slice(pages.start, pages.end) : ''}`;
+      const had = new Set([...(known.match(NUMBERS) ?? []), ...strangersOf(idea, index)]);
+      const isKnown = [
+        ...(told(plain).match(NUMBERS) ?? []),
+        ...strangersOf({ detail: told(plain) }, index),
+      ].every((fact) => had.has(fact));
+      if (isPlain && isKnown) Object.assign(now, plain);
+    }
+    return now;
+  });
+  return { map: mended, flaws };
 };
 
 /** Words by which the check speaks of its own work, however often it is told not to. */
 const OWN_WORK =
-  /\b(?:the|this) (?:guide|draft|summary)\b|\b(?:these|the (?:given|provided)) (?:pages|passages|text|excerpts?)\b/i;
+  /\b(?:the|this) (?:guide|draft|summary)\b|\b(?:these|the (?:given|provided)) (?:pages|passages|text|excerpts?)\b|\bthe author (?:does not|doesn['’]t|only|merely)\b|\bleans? (?:most(?:ly)? )?on\b/i;
 /** What the check wrote, without the sentences that are not for the reader. */
 const toReader = (value: unknown) =>
   text(value)
@@ -1370,20 +1455,30 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
       console.warn('The analysis was not checked', err);
       unchecked = err instanceof Error ? err.message : String(err);
     }
-    if (!unchecked) {
-      try {
-        const plain = await makePlain(checked, index, plainness, (ideas) =>
-          write('plain words', buildPlainPrompt(targetLang), ideas, { effort: 'low' }),
-        );
-        if (plain !== checked) weigh(plain);
-        checked = plain;
-      } catch (err) {
-        signal.throwIfAborted();
-        console.warn('The guide was not made plainer', err);
-      }
-    }
   }
-  const result = await settle(checked, collected, index, evidence);
+  let sentBack = '';
+  const mend = async (passages: (Stretch | null)[]) => {
+    if (unchecked || !checked.map.length) return checked.map;
+    try {
+      const { map, flaws } = await mendIdeas(
+        checked.map,
+        passages,
+        collected,
+        { index, evidence, plainness },
+        (ideas) => write('mending', buildMendingPrompt(targetLang), ideas, { effort: 'low' }),
+      );
+      sentBack = flaws
+        .flatMap((found, i) => (found.length ? [`${i + 1} (${found.join(', ')})`] : []))
+        .join('; ');
+      checked = { ...checked, map };
+      if (sentBack) weigh(checked);
+    } catch (err) {
+      signal.throwIfAborted();
+      console.warn('The guide was not mended', err);
+    }
+    return checked.map;
+  };
+  const result = await settle(checked, collected, index, evidence, mend);
   signal.throwIfAborted();
   const { passedOver } = writer;
   const strangers = [...new Set(checked.map.flatMap((idea) => strangersOf(idea, index)))];
@@ -1401,6 +1496,7 @@ const analyse = async (input: AnalyseInput, signal: AbortSignal): Promise<SavedA
     times: [`${since(startedAt)} in all`, ...times],
     notes: [
       weights.length ? `Words against the book’s: ${weights.join(', then ')}` : '',
+      sentBack && `Sent back: ${sentBack}`,
       strangers.length ? `Not in the book: ${strangers.join(', ')}` : '',
       draft.threads?.length ? `Runs through the book: ${draft.threads.join('; ')}` : '',
     ].filter(Boolean),

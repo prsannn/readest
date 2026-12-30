@@ -78,14 +78,14 @@ export const noteTrouble = (config: Asked, kind: AITrouble['kind'], now = new Da
   keep({ trouble: { ...trouble, [keyOf(config)]: { at: now.getTime(), kind } } });
 };
 
+export const isUsedUp = (config: Asked, now = new Date()): boolean =>
+  usageOf(useAIUsageStore.getState().usage, config, now).left === 0;
+
 /** Whether another model is better asked first: this one has none left, or was just no use. */
 export const isUnready = (config: Asked, now = new Date()): boolean => {
   const { usage } = useAIUsageStore.getState();
   const last = troubleOf(usage, config, now);
-  return (
-    usageOf(usage, config, now).left === 0 ||
-    (!!last && now.getTime() - last.at < UNREADY_MS[last.kind])
-  );
+  return isUsedUp(config, now) || (!!last && now.getTime() - last.at < UNREADY_MS[last.kind]);
 };
 
 /** Sets how many of the day's requests are gone. */
