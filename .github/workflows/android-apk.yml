@@ -76,6 +76,9 @@ jobs:
         run: |
           echo "NEXT_PUBLIC_APP_PLATFORM=tauri" >> apps/readest-app/.env.local
           echo "NEXT_PUBLIC_SELF_HOSTED=true" >> apps/readest-app/.env.local
+          # The app's own updater offers the original Readest, which can't be
+          # installed over this build. Updates come from this repository.
+          echo "NEXT_PUBLIC_DISABLE_UPDATER=true" >> apps/readest-app/.env.local
 
       # The key is made once and kept in this repository's private Actions
       # cache, so every build is signed alike and installs over the last one.

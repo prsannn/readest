@@ -338,6 +338,30 @@ describe('readerStore', () => {
     });
   });
 
+  describe('setProgress', () => {
+    test('keeps the status of a book that is looked at to its last page', () => {
+      const { updateBookProgress } = useLibraryStore.getState();
+      const at = (current: number, readingStatus?: string) => {
+        vi.mocked(useLibraryStore.getState().getBookByHash).mockReturnValue({
+          hash: 'book1',
+          readingStatus,
+        } as never);
+        const page = { current, next: current, total: 324 };
+        useReaderStore
+          .getState()
+          .setProgress('book1-v', 'cfi', null!, null!, page, page, null!, null!, 1);
+        return vi.mocked(updateBookProgress).mock.lastCall;
+      };
+      useBookDataStore.setState({ booksData: { book1: { config: {} } } } as never);
+      useReaderStore.setState({ viewStates: { 'book1-v': { isPrimary: true } } } as never);
+      // Whether it was read, the reading statistics know.
+      expect(at(323)).toEqual(['book1', [324, 324], undefined]);
+      expect(at(323, 'reading')).toEqual(['book1', [324, 324], 'reading']);
+      expect(at(0, 'finished')).toEqual(['book1', [1, 324], 'finished']);
+      expect(at(4, 'unread')).toEqual(['book1', [5, 324], undefined]);
+    });
+  });
+
   describe('setIsLoading', () => {
     test('sets loading on view state', () => {
       seedViewState('book-1');

@@ -542,7 +542,6 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
 
     const pageInfo = bookData.isFixedLayout ? section : pageinfo;
     const progress: [number, number] = [pageInfo.current + 1, pageInfo.total];
-    const progressPercentage = Math.round((progress[0] / progress[1]) * 100);
 
     // Lightweight library update — O(1) lookup, no array copy, no refreshGroups
     const { getBookByHash, updateBookProgress } = useLibraryStore.getState();
@@ -551,9 +550,6 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
       let newReadingStatus = existingBook.readingStatus;
       if (existingBook.readingStatus === 'unread') {
         newReadingStatus = undefined;
-      }
-      if (progressPercentage >= 100 && existingBook.readingStatus !== 'finished') {
-        newReadingStatus = 'finished';
       }
       updateBookProgress(id, progress, newReadingStatus);
     }

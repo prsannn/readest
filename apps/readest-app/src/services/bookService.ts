@@ -543,6 +543,13 @@ export interface ImportBookInternalOptions extends ImportBookOptions {
 // the first's copy, still partway, for a file an interrupted import left short.
 const bookFilesBeingWritten = new Set<string>();
 
+/** Park a finished book unread, stamped strictly ahead of the status it had. */
+const unfinish = (book: Book) => {
+  if (book.readingStatus !== 'finished') return;
+  book.readingStatus = 'unread';
+  book.readingStatusUpdatedAt = Math.max((book.readingStatusUpdatedAt ?? 0) + 1, Date.now());
+};
+
 /**
  * Import a book file (path, remote URL, content URI or in-memory File) into
  * the library, deduplicating against existing entries.
@@ -786,6 +793,8 @@ export async function importBook(
         if (existingBook.deletedAt && lookupIndex) {
           indexBookKeys(lookupIndex, existingBook, metaHash, stableHash);
         }
+        // A book added again after it was removed is there to be read.
+        if (existingBook.deletedAt) unfinish(existingBook);
         existingBook.deletedAt = null;
         existingBook.fileSyncDeletionRequestedAt = null;
       }
@@ -887,13 +896,7 @@ export async function importBook(
         // both status merges (the file-sync strict >, the cloud pull's
         // pickFresherReadingStatus) would then hand the win back to finished
         // on the next sync.
-        if (existingBook.readingStatus === 'finished') {
-          existingBook.readingStatus = 'unread';
-          existingBook.readingStatusUpdatedAt = Math.max(
-            (existingBook.readingStatusUpdatedAt ?? 0) + 1,
-            Date.now(),
-          );
-        }
+        unfinish(existingBook);
       }
       existingBook.hash = hash;
       existingBook.format = book.format;

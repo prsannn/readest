@@ -292,6 +292,25 @@ describe('importBook metaHash deduplication', () => {
     expect(existingBook.readingStatusUpdatedAt!).toBeGreaterThan(futureStamp);
   });
 
+  it('puts a finished book that was removed and added again back to be read', async () => {
+    const stamp = Date.now() + 3_600_000;
+    const existingBook = makeBook({
+      deletedAt: 100,
+      readingStatus: 'finished',
+      readingStatusUpdatedAt: stamp,
+    });
+    mockPartialMD5.mockResolvedValue(existingBook.hash);
+    setupMockBookDoc();
+
+    await service.importBook(
+      new File(['same content'], 'test.epub', { type: 'application/epub+zip' }),
+      [existingBook],
+    );
+
+    expect(existingBook.readingStatus).toBe('unread');
+    expect(existingBook.readingStatusUpdatedAt!).toBeGreaterThan(stamp);
+  });
+
   it('keeps the finished status when the same bytes are re-imported', async () => {
     const existingBook = makeBook({
       hash: 'old-hash-123',

@@ -2,7 +2,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Window } from 'happy-dom';
-import type { BookProgress } from '@/types/book';
+import type { Book, BookProgress, ReadingStatus } from '@/types/book';
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   playbackState: null as 'playing' | 'paused' | null,
   db: {
     recordEvents: vi.fn(),
+    getBookStats: vi.fn(async () => [] as { pages: number }[]),
   },
 }));
 
@@ -43,6 +44,7 @@ vi.mock('@/services/tts/TTSSessionManager', () => ({
   getBookHashFromKey: (key: string) => key.split('-')[0],
 }));
 
+import { useLibraryStore } from '@/store/libraryStore';
 import { eventDispatcher } from '@/utils/event';
 import ReadingStatsTracker from '@/app/reader/components/ReadingStatsTracker';
 
@@ -66,6 +68,62 @@ describe('ReadingStatsTracker', () => {
     await waitFor(() => {
       expect(warn).toHaveBeenCalledWith('[stats] background operation failed:', error);
     });
+  });
+});
+
+describe('ReadingStatsTracker at the end of a book', () => {
+  const book = (page: number, readingStatus?: ReadingStatus) =>
+    ({ hash: 'md5-1', title: 'Book', progress: [page, 324], readingStatus }) as unknown as Book;
+  const status = () => useLibraryStore.getState().getBookByHash('md5-1')?.readingStatus;
+  const at = (page: number, before?: ReadingStatus) => {
+    useLibraryStore.getState().setLibrary([book(page, before)]);
+    mocks.progress = { pageinfo: { current: page - 1, total: 324 } } as unknown as BookProgress;
+    return <ReadingStatsTracker bookKey='md5-1-view' />;
+  };
+  const reach = async (page: number, pagesRead: number, before?: ReadingStatus, from = [1]) => {
+    mocks.open.mockResolvedValue(mocks.db);
+    mocks.db.recordEvents.mockResolvedValue(undefined);
+    mocks.db.getBookStats.mockResolvedValue(pagesRead ? [{ pages: pagesRead }] : []);
+    mocks.getBookData.mockReturnValue({ book: book(page, before) });
+    const { rerender } = render(at(from[0]!, before));
+    for (const next of [...from.slice(1), page]) rerender(at(next, before));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(cleanup);
+
+  it('calls it finished when a good part of it was read', async () => {
+    await reach(324, 120);
+    expect(mocks.db.getBookStats).toHaveBeenCalledWith('md5-1');
+    expect(status()).toBe('finished');
+  });
+
+  it('does not when the reader only looked there', async () => {
+    await reach(324, 0);
+    expect(status()).toBeUndefined();
+    cleanup();
+    await reach(324, 12, 'reading');
+    expect(status()).toBe('reading');
+  });
+
+  it('does not when the book is opened there', async () => {
+    await reach(324, 320, undefined, [324]);
+    expect(status()).toBeUndefined();
+    cleanup();
+    await reach(324, 320, undefined, [324, 300]);
+    expect(status()).toBe('finished');
+  });
+
+  it('asks only at the end', async () => {
+    await reach(200, 200);
+    expect(mocks.db.getBookStats).not.toHaveBeenCalled();
+    expect(status()).toBeUndefined();
   });
 });
 

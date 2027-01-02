@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getBookProgress, useBookProgress } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
+import { useLibraryStore } from '@/store/libraryStore';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { goalJustMet } from '@/services/goals/announce';
@@ -35,6 +36,9 @@ import type { BookProgress } from '@/types/book';
 import { getBookLangCode } from '@/utils/book';
 
 const nowSec = () => Math.floor(Date.now() / 1000);
+
+/** The share of its pages that must have been read, here or on a synced device. */
+const MIN_SHARE_READ = 0.25;
 
 // Reopen an RSVP page event this old, so the words still coming in on one page
 // never reach TrackerCore's maxEventSeconds cap (as TtsStatsRecorder does).
@@ -226,6 +230,29 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
     void persist(coreRef.current.onPage((info.current ?? 0) + 1, info.total || 1, nowSec()));
     armIdle();
   };
+
+  // A book is finished at its end, but not when it was only looked at there,
+  // or opened there.
+  const finishIfRead = async (hash: string, total: number) => {
+    const { getBookByHash, updateBookProgress } = useLibraryStore.getState();
+    const [page, pages] = getBookByHash(hash)?.progress ?? [0, 0];
+    if (!pages || Math.round((page / pages) * 100) < 100) return;
+    const db = dbRef.current ?? (await dbOpenRef.current);
+    const [stats] = (await db?.getBookStats(hash)) ?? [];
+    const book = getBookByHash(hash);
+    if (!stats || stats.pages < total * MIN_SHARE_READ || !book?.progress) return;
+    if (book.readingStatus !== 'finished') updateBookProgress(hash, book.progress, 'finished');
+  };
+  const openedAtRef = useRef<number | null>(null);
+  const movedRef = useRef(false);
+  useEffect(() => {
+    const { current, total } = progress?.pageinfo ?? {};
+    if (!bookMd5 || !total || current === undefined) return;
+    openedAtRef.current ??= current;
+    if (current !== openedAtRef.current) movedRef.current = true;
+    if (movedRef.current) runBestEffort(finishIfRead(bookMd5, total));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress?.pageinfo, bookMd5]);
 
   const trackSpeed = (position: BookProgress | null) => {
     if (!bookMd5 || document.visibilityState === 'hidden') return;
